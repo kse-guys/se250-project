@@ -35,13 +35,13 @@ Four people build in parallel from hour two. A one-hour kickoff writes the share
    - Swap the mock for the real repository, merge everything, run end to end
    - Done when a logged mood shows up in History and Insights
 4. **Day 2, 09:00–12:00 — Finish and test**
-   - Edit flow, search and tag filter, daily reminder, UI tests
+   - Edit flow, search and tag filter, daily reminder; each person writes the UI tests for their own screen
    - Feature freeze at 12:00: after this, only fixes, polish and tests
 5. **Day 2, 13:00–15:00 — Polish and verify**
    - Dark Mode, Dynamic Type, VoiceOver labels
    - Leak check with the Memory Graph debugger; coverage to 65%
 6. **Day 2, 15:00–17:00 — Ship**
-   - README with screenshots, work distribution report, slides
+   - Each person makes 2–3 slides on their own part: what they built, one technical decision, its tests. Member 4 merges the deck and writes the README; Member 1 compiles the work report
    - One full rehearsal, record a backup demo video, submit
 
 ## Architecture
@@ -71,7 +71,7 @@ MVVM with protocols and constructor injection. One simple rule keeps it honest: 
 
 ## Testing plan
 
-Target 65% coverage to leave a buffer over the 50% requirement. Most coverage comes from view models and pure logic, which need no UI.
+Target 65% coverage to leave a buffer over the 50% requirement. Most coverage comes from view models and pure logic, which need no UI. Each person writes the unit and UI tests for their own slice.
 
 | Area | Test type | What to check |
 | --- | --- | --- |
@@ -85,16 +85,16 @@ Turn on code coverage in the test scheme from the first hour and check the numbe
 
 ## Team work split
 
-Each person owns one vertical slice: a screen or layer, its view model and its tests. Merges stay small and the work report writes itself.
+Each person owns one vertical slice: a screen or layer, its view model, its tests and its slides. Merges stay small and the work report writes itself.
 
 | Member | Owns | Tests they write |
 | --- | --- | --- |
-| Member 1 — data and logic | `MoodEntry`, JSON file repository on a background queue, Combine publisher, `InsightsCalculator`, daily reminder, weather if ahead | Repository and calculator tests |
-| Member 2 — Log screen | Log screen UI, `LogMoodViewModel`, edit flow, animations; day 2 Dark Mode and accessibility pass | Log view model tests |
-| Member 3 — History | History list with diffable data source, delete, search and tag filter; bug bash on a real device | History view model tests, all UI tests |
-| Member 4 — Insights and lead | App shell and dependency setup, Insights screen, chart view, demo data; slides, README, work report | Insights view model tests |
+| Member 1 — data layer | `MoodEntry`, JSON file repository on a background queue, Combine publisher, demo data seed, weather if ahead; app-wide leak check; compiles the work report | Repository tests |
+| Member 2 — Log screen | Log screen UI, `LogMoodViewModel`, edit flow, animations; day 2 Dark Mode and accessibility pass | Log view model tests, Log UI tests |
+| Member 3 — History | History list with diffable data source, delete, search and tag filter; bug bash on a real device | History view model tests, History UI tests |
+| Member 4 — Insights and settings | App shell and dependency setup, `InsightsCalculator`, Insights screen, chart view, daily reminder with Settings screen; README, merging the slide deck | Calculator and Insights view model tests, Insights UI test |
 
-Review each other's PRs within 30 minutes so nobody is blocked. Member 4 does the merges. Note PR links per person as you go.
+Review each other's PRs within 30 minutes so nobody is blocked. Each person merges their own PR after one review. Note PR links per person as you go.
 
 ## Grading checklist and risks
 
@@ -110,7 +110,7 @@ Each rubric area is worth 8 of the 40 points; tick these off before submitting.
 **Risks and fallbacks**
 
 - Repository not ready on day 1 → every screen is built against the mock from the kickoff
-- Merge conflicts in the Xcode project file → build UI in code (no storyboards), one person merges
+- Merge conflicts in the Xcode project file → build UI in code (no storyboards), merge small PRs often
 - Chart takes too long → ship simple bars made of plain `UIView`s first
 - Coverage short at 15:00 on day 2 → add calculator and view model tests first; they take minutes each
 - Live demo fails → backup video from the rehearsal, demo data preloaded
