@@ -267,6 +267,50 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 
 ---
 
+## Session 7 — 2026-12-12 — Weather stretch goal and slide notes
+
+**Prompt (summary):** "No need for an early PR. Can we continue working on the milestones?"
+
+### What happened
+
+1. **Choosing the work.** Milestones 6, 7 and 9 need the other members' screens. The agent offered the remaining Member 1 work and asked the weather design questions. **I decided:**
+
+   | Question | My answer |
+   | --- | --- |
+   | What to do now | The weather stretch goal and slide notes for my part |
+   | Where the weather is for | Device location (CoreLocation) |
+   | Who attaches weather to an entry | The Log view model asks a service when saving; the repository stays a pure store |
+
+   I also decided against an early PR. All work stays on `member1/data-layer` until the single final PR.
+2. **Checking the API first.** Before designing, the agent made one live Open-Meteo request (central Kyiv's public coordinates, nothing personal). It confirmed the response shape and the HTTP 400 error format. A copy of that real response is used as a test fixture.
+3. **The design** is recorded in [ADR 007](adr/007_weather_stretch_goal.md). Then the code:
+   - `CoreLocationProvider`: permission flow, one reading, concurrent requests share it;
+   - `OpenMeteoWeatherService`: `dataTaskPublisher`, WMO code mapping;
+   - `CurrentWeatherProvider`: 5 s timeout, never fails;
+   - `NoWeatherProvider` and the `-disableWeather` flag, which UI tests always pass;
+   - the location permission text.
+4. **Slide notes** in [SLIDES.md](SLIDES.md): the layer diagram, the double-delivery race as the concurrency story, a test table and a backup slide. The test counts in the notes were checked against the code, and one wrong count (22 → 21) was corrected.
+
+### Who did what
+
+| Human (Alla) | Agent (Claude Code) |
+| --- | --- |
+| Chose the scope, the location source and where weather is attached; no early PR | Checked the real API, wrote ADR 007, the weather code, 24 tests and the slide notes |
+
+**Details the agent added on its own** (for my review):
+
+- Coordinates rounded to about 1 km before they leave the device, and never stored
+- The `-disableWeather` flag, so UI tests never see a location prompt
+- Reduced location accuracy (`kCLLocationAccuracyKilometer`)
+
+### Verification
+
+- **82 tests pass, 0 fail.** App coverage is **96.0%**; `LocationProvider.swift` is at 82%, because the bridge from the real `CLLocationManager` can't be driven by a unit test.
+- Unit tests repeated 30 times with no failures. No build warnings.
+- The tests make no real network calls: all go through a stub `URLProtocol`.
+
+---
+
 <!-- Template for the next sessions:
 
 ## Session N — YYYY-MM-DD — <topic>
