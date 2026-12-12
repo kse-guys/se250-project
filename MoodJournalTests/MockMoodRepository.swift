@@ -1,0 +1,58 @@
+import Combine
+import Foundation
+@testable import MoodJournal
+
+/// Test double for view model tests (ADR 004). Synchronous on purpose, so view model tests
+/// stay short: it records every call and answers with `nextResult`.
+///
+/// Members 2–4: push data with `send(_:)`, make an action fail with
+/// `nextResult = .failure(.writeFailed("disk full"))`, and check `added` / `updated` / `deletedIDs`.
+@MainActor
+final class MockMoodRepository: MoodRepository {
+    private let entriesSubject: CurrentValueSubject<[MoodEntry], Never>
+    private let loadOutcomeSubject: CurrentValueSubject<LoadOutcome, Never>
+
+    var nextResult: Result<Void, RepositoryError> = .success(())
+
+    private(set) var added: [MoodEntry] = []
+    private(set) var updated: [MoodEntry] = []
+    private(set) var deletedIDs: [MoodEntry.ID] = []
+    private(set) var deleteAllCount = 0
+
+    init(entries: [MoodEntry] = [], loadOutcome: LoadOutcome? = nil) {
+        entriesSubject = CurrentValueSubject(entries)
+        loadOutcomeSubject = CurrentValueSubject(loadOutcome ?? .loaded(count: entries.count))
+    }
+
+    var entriesPublisher: AnyPublisher<[MoodEntry], Never> { entriesSubject.eraseToAnyPublisher() }
+    var loadOutcomePublisher: AnyPublisher<LoadOutcome, Never> { loadOutcomeSubject.eraseToAnyPublisher() }
+
+    /// Replaces the published list, as if another screen had changed the data.
+    func send(_ entries: [MoodEntry]) {
+        entriesSubject.send(entries)
+    }
+
+    func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
+        added.append(entry)
+        return respond()
+    }
+
+    func update(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
+        updated.append(entry)
+        return respond()
+    }
+
+    func delete(id: MoodEntry.ID) -> AnyPublisher<Void, RepositoryError> {
+        deletedIDs.append(id)
+        return respond()
+    }
+
+    func deleteAll() -> AnyPublisher<Void, RepositoryError> {
+        deleteAllCount += 1
+        return respond()
+    }
+
+    private func respond() -> AnyPublisher<Void, RepositoryError> {
+        nextResult.publisher.eraseToAnyPublisher()
+    }
+}
