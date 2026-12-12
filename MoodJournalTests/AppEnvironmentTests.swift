@@ -42,6 +42,16 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertFalse(environment.shouldSeedDemoData)
     }
 
+    func testDisableWeatherFlag() {
+        XCTAssertFalse(AppEnvironment(arguments: []).shouldDisableWeather)
+        XCTAssertTrue(AppEnvironment(arguments: ["-disableWeather"]).shouldDisableWeather)
+    }
+
+    func testWeatherProviderIsOffWhenDisabledAndRealOtherwise() {
+        XCTAssertTrue(AppEnvironment(arguments: ["-disableWeather"]).makeWeatherProvider() is NoWeatherProvider)
+        XCTAssertTrue(AppEnvironment(arguments: []).makeWeatherProvider() is CurrentWeatherProvider)
+    }
+
     // MARK: - Preparing the store
 
     private func storedEntries() -> [MoodEntry]? {

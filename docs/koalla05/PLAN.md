@@ -24,9 +24,10 @@ I own everything below the view models: the model, persistence, the Combine stre
 - `AppDependencies` / `SceneDelegate` wiring (Member 4); I hand over a ready-to-inject repository
 - `InsightsCalculator` (Member 4); it consumes my `[MoodEntry]`
 
-**Stretch (if time is left)**
+**Stretch (built ahead of schedule, [ADR 007](adr/007_weather_stretch_goal.md))**
 
-- `WeatherService` (Open-Meteo via `URLSession.dataTaskPublisher`) filling `MoodEntry.weather`
+- ✅ Weather for new entries: device location (CoreLocation, one reduced-accuracy reading) → Open-Meteo via `URLSession.dataTaskPublisher` → `WeatherSnapshot`, with a 5 s timeout; any failure means "save without weather"
+- The Log view model (Member 2) calls `CurrentWeatherProviding.currentWeather()` when saving; the provider is ready in `SceneDelegate.weatherProvider`
 
 ## Decisions
 
@@ -40,6 +41,7 @@ Each decision has an ADR with the alternatives and why we rejected them.
 | 4 | Repository API (proposed to the team): `@MainActor` protocol, load in `init`, eager actions, list updates before success | [004](adr/004_repository_api.md) |
 | 5 | Model: enums for mood and tags, several entries per day, optional weather, folders in the app target, iOS 18, `AppEnvironment` launch flags | [005](adr/005_model_and_project_setup.md) |
 | 6 | Keep Xcode 26's default MainActor isolation; mark Model and `FileMoodRepository` `nonisolated` | [006](adr/006_mainactor_default_and_nonisolated_data_layer.md) |
+| 7 | Weather: device location, Open-Meteo, Log view model asks a never-failing provider; `-disableWeather` for UI tests | [007](adr/007_weather_stretch_goal.md) |
 
 ## Module responsibilities
 
@@ -57,7 +59,11 @@ All paths are inside the app target. Nothing here imports UIKit.
 | `MoodJournalTests/MockMoodRepository.swift` | Test-only double for view model tests: records calls, returns configured success or failure synchronously |
 | `Services/DemoDataSeeder.swift` | ~45 days of entries from a fixed-seed generator, an injected clock and `Calendar`, and fixed UUIDs; `writeStore(in:)` writes them in one go before the repository is created |
 | `Services/StoredEntries.swift` | File envelope `{ schemaVersion, entries }` |
-| `App/AppEnvironment.swift` | Parses `-seedDemoData` and `-resetData` from an injected arguments array. Member 4's `SceneDelegate` calls it before building the first screen. |
+| `Model/Coordinate.swift` | Latitude/longitude, rounded to about 1 km before leaving the device |
+| `Services/Weather/WeatherService.swift` | `WeatherService` protocol, `OpenMeteoWeatherService` (request URL, status check, decoding, WMO code → condition) |
+| `Services/Weather/LocationProvider.swift` | `LocationProviding`, `CoreLocationProvider` (permission, one reading, shared result for concurrent requests) |
+| `Services/Weather/CurrentWeatherProvider.swift` | Location → weather pipeline with a timeout, never fails; `NoWeatherProvider` |
+| `App/AppEnvironment.swift` | Parses `-seedDemoData`, `-resetData` and `-disableWeather` from an injected arguments array. Member 4's `SceneDelegate` calls it before building the first screen. |
 | `MoodJournalUITests/PersistenceUITests.swift` | Relaunch test: an entry survives terminate and relaunch, a deleted one stays deleted, `-resetData` clears everything |
 | `MoodJournalUITests/MoodJournalUITestCase.swift` | Shared base class for all UI tests (from HW4's `CatinderUITestCase`): launch helper, `element(app, id)`, 20 s predicate waits |
 | `.github/workflows/tests.yml` | CI from HW4: macos-15, Xcode 26.3, `xcodebuild … -enableCodeCoverage YES -parallel-testing-enabled NO test`, then prints the `xcrun xccov view --report` total on every push and PR |
@@ -82,7 +88,7 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
    *Done when:* a logged mood appears in History and Insights and survives an app relaunch; Member 4's composition root shows the one-time alert for `.recoveredFromCorruptFile`.
 7. **Persistence UI test.** `PersistenceUITests` (relaunch scenarios).
    *Done when:* it passes locally and on CI.
-8. **Fixes and stretch.** Bug fixes from integration; the weather stretch only if there is time before the feature freeze.
+8. **Fixes and stretch.** Bug fixes from integration. *(The weather stretch is already built; see [ADR 007](adr/007_weather_stretch_goal.md).)*
    *Done when:* the feature freeze is reached with no open data-layer bugs.
 9. **Leak check across all screens.** Add a deallocation unit test for every view model, using a shared `assertDeallocated` helper I provide; run Memory Graph on pushed and presented screens; search the code for `assign(to:on: self)`.
    *Done when:* every view model's deallocation test passes, `deinit` logs fire for pushed and presented screens (tab roots live as long as the app), Memory Graph shows no leaks, and a screenshot is saved for the slides.
@@ -130,6 +136,15 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 
 - [x] Same seed, clock and calendar → identical entries; all dates within the last 45 days of the injected clock (no flakes at midnight)
 - [x] `writeStore(in:)` followed by a new `FileMoodRepository` → the repository loads exactly the seeded entries
+
+**Weather tests** (stretch)
+
+- [x] Request URL uses HTTPS, rounded coordinates and asks only for current temperature and weather code
+- [x] A real Open-Meteo response decodes; HTTP 400 → `.badStatus`; bad JSON → `.decoding`; offline → `.network`
+- [x] Every WMO code group maps to the right condition
+- [x] Location: granted → one reading; undecided → asks, then continues; denied → `.denied`; concurrent requests share one reading; provider is deallocated when released
+- [x] Provider: success on main; denied, failure or timeout → `nil`; denied location never calls the network
+- [x] `-disableWeather` gives `NoWeatherProvider`; UI tests always pass it
 
 **Team-level**
 

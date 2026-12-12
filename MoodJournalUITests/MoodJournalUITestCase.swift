@@ -18,9 +18,11 @@ class MoodJournalUITestCase: XCTestCase {
 
     /// Launches the app. `reset` passes `-resetData` (empty store); `seed` passes
     /// `-seedDemoData` (about 45 days of fixed demo entries, applied after a reset).
+    /// Weather is always off, so no location prompt or network call can make a test flaky.
     @discardableResult
     func launchApp(reset: Bool = true, seed: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments.append("-disableWeather")
         if reset { app.launchArguments.append("-resetData") }
         if seed { app.launchArguments.append("-seedDemoData") }
         app.launch()

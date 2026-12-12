@@ -45,6 +45,24 @@ extension XCTestCase {
         return failure
     }
 
+    /// Waits for a one-shot publisher and returns its first value or its error.
+    func awaitResult<Value, Failure: Error>(
+        _ publisher: AnyPublisher<Value, Failure>,
+        timeout: TimeInterval = 2
+    ) -> Result<Value, Failure>? {
+        let done = expectation(description: "result")
+        var result: Result<Value, Failure>?
+        let cancellable = publisher.sink(receiveCompletion: { completion in
+            if case .failure(let error) = completion, result == nil { result = .failure(error) }
+            done.fulfill()
+        }, receiveValue: { value in
+            if result == nil { result = .success(value) }
+        })
+        wait(for: [done], timeout: timeout)
+        cancellable.cancel()
+        return result
+    }
+
     /// Waits for the first value of `publisher` that matches `predicate`.
     @MainActor
     func awaitValue<Value>(
