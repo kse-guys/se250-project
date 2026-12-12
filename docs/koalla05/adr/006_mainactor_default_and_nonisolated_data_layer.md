@@ -18,7 +18,7 @@ With this default, **every type without an annotation is `@MainActor`**, includi
 - `FileMoodRepository` reads and writes its state inside `queue.async { … }`, which is not the main actor.
 - `JSONEncoder().encode(entries)` runs on that queue. A main-actor-isolated `Codable` conformance must not be used there.
 
-We have already hit this in this course. In HW4 (Catinder), `FavoritesStore` and `BreedFilter` had to be marked `nonisolated`. The MainActor-isolated version of a plain class also crashed on deallocation in unit tests with Xcode 26.3 (`pointer being freed was not allocated`), which was seen on CI; Xcode 26.6 did not reproduce it.
+We have already hit this in this course. In HW4 (Catinder), `FavoritesStore` and `BreedFilter` had to be marked `nonisolated`. The MainActor-isolated version of a plain class also crashed on deallocation in unit tests with Xcode 26.3 (`pointer being freed was not allocated`), which was seen on CI; Xcode 26.6 did not reproduce it. **It happened again in this project** (first CI run of PR #1, session 9): `NoWeatherProvider`, a MainActor class with no stored properties, crashed the test host when released. Fixed the same way, by marking it `nonisolated`; it has no state to protect.
 
 HW4's store was still used only from the main thread. It shows that `nonisolated` works with this toolchain, but not that it works on a background queue; this ADR's tests have to prove that part.
 

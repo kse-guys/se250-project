@@ -53,7 +53,11 @@ final class CurrentWeatherProvider: CurrentWeatherProviding {
 }
 
 /// Used when weather is switched off (`-disableWeather`, UI tests, or if the stretch goal is dropped).
-final class NoWeatherProvider: CurrentWeatherProviding {
+///
+/// `nonisolated` on purpose: with Xcode 26.3 (CI), releasing this MainActor class with no stored
+/// properties crashed the test host ("pointer being freed was not allocated"). Same bug and fix as
+/// HW4, see ADR 006. It has no state, so it needs no isolation.
+nonisolated final class NoWeatherProvider: CurrentWeatherProviding {
     func requestPermissionIfNeeded() {}
 
     func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never> {

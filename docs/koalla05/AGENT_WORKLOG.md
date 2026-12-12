@@ -382,7 +382,8 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 - **98 tests: 97 passed and 1 expected failure**, 0 unexpected failures. App coverage is 96.6%. No build warnings.
 - After the stub fix, all unit tests repeated 150 times (5 runs × 30 iterations) with no failures.
 - The built `Info.plist` has `UIApplicationSupportsMultipleScenes = false` and still has the location usage text.
-- The first CI run (Xcode 26.3) happens when the PR opens.
+- Alla approved the PR text (her edits: written as "I", parts named instead of member numbers, a table of what is waiting on other parts). The agent pushed and opened PR #1 into `dev`.
+- **The first CI run (Xcode 26.3) failed:** the test host crashed three times with "pointer being freed was not allocated". Alla noticed the failure. All three crashing tests released a `NoWeatherProvider`, the case ADR 006 warned about. The agent marked it `nonisolated` (the HW4 fix). Xcode 26.3 is not installed locally, so the fix is confirmed by CI only.
 
 ---
 
