@@ -311,6 +311,35 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 
 ---
 
+## Session 8 — 2026-12-12 — Preparing the leak check (milestone 9)
+
+**Prompt (summary):** "Okay, prepare milestone 9 now." (Earlier in the session: "So for now we can't build anything else; we should wait for my teammates?" The agent confirmed that milestones 6, 7 and 9 need the teammates' screens, and listed what does not: pushing the branch, a teammate start guide, leak-check preparation, a work-report template.)
+
+### Who did what
+
+| Human (Alla) | Agent (Claude Code) |
+| --- | --- |
+| Chose to prepare milestone 9 now | Wrote the toolkit below, its tests and the checklist |
+
+**Built:**
+
+- **`assertDeallocated`** (test helper): creates an object, uses it, drops every reference, waits up to 1 s for main-queue work, and fails with a hint if the object is still alive. A test proves it in both directions: it passes for a `[weak self]` sink and **catches a real Combine retain cycle** (an expected failure via `XCTExpectFailure`).
+- **Deallocation tests** for `FileMoodRepository`, `InMemoryMoodRepository`, `CurrentWeatherProvider` and a view controller (the pattern for Members 2–4). They replace the earlier one-off repository deallocation test.
+- **`Lifecycle.logDeinit(self)`**: debug-only `os.Logger` lines, added to every class so far. It replaces the plain `print` in `FileMoodRepository`.
+- **`scripts/check-memory-rules.sh`**, run in CI before the tests: fails on `assign(to:on: self)`. Checked against a planted bad file (exit 1, with file and line) and our real code (exit 0). The correct forms `assign(to: &$x)` and `on: label` pass.
+- **[LEAK_CHECK.md](LEAK_CHECK.md)**: the rules, five steps (deinit log, unit test, console check, Memory Graph with a screenshot, optional Instruments) and a results table per screen and owner.
+
+**Agent's choice, for my review:** the `assertDeallocated` closure style over a "track in tearDown" helper. XCTest runs teardown blocks while `setUp` properties still hold the object, which would cause false alarms.
+
+**Agent's mistake, corrected:** the plan and worklog update failed on an ambiguous search text, but the code commit went through without them. The docs were added in a follow-up commit.
+
+### Verification
+
+- **87 tests: 86 passed and 1 expected failure** (the helper catching the planted cycle), 0 unexpected failures. App coverage is 95.7%. No build warnings.
+- **Still to do (team):** the results table rows for Members 2–4, the Memory Graph run and the screenshot, once their screens exist.
+
+---
+
 <!-- Template for the next sessions:
 
 ## Session N — YYYY-MM-DD — <topic>

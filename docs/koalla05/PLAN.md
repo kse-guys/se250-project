@@ -66,6 +66,9 @@ All paths are inside the app target. Nothing here imports UIKit.
 | `App/AppEnvironment.swift` | Parses `-seedDemoData`, `-resetData` and `-disableWeather` from an injected arguments array. Member 4's `SceneDelegate` calls it before building the first screen. |
 | `MoodJournalUITests/PersistenceUITests.swift` | Relaunch test: an entry survives terminate and relaunch, a deleted one stays deleted, `-resetData` clears everything |
 | `MoodJournalUITests/MoodJournalUITestCase.swift` | Shared base class for all UI tests (from HW4's `CatinderUITestCase`): launch helper, `element(app, id)`, 20 s predicate waits |
+| `App/Lifecycle.swift` | `Lifecycle.logDeinit(self)`: debug-only deinit logging for the leak check |
+| `MoodJournalTests/LeakChecking.swift` | `assertDeallocated` test helper for every view model and pushed or presented view controller |
+| `scripts/check-memory-rules.sh` | Fails CI on `assign(to:on: self)` |
 | `.github/workflows/tests.yml` | CI from HW4: macos-15, Xcode 26.3, `xcodebuild … -enableCodeCoverage YES -parallel-testing-enabled NO test`, then prints the `xcrun xccov view --report` total on every push and PR |
 
 Model, repository, envelope, seeder and `AppEnvironment` types, and their extensions, are `nonisolated`. Everything UI-facing stays MainActor. Test classes are marked `@MainActor` because test targets do not get the default isolation ([ADR 006](adr/006_mainactor_default_and_nonisolated_data_layer.md)).
@@ -91,6 +94,7 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 8. **Fixes and stretch.** Bug fixes from integration. *(The weather stretch is already built; see [ADR 007](adr/007_weather_stretch_goal.md).)*
    *Done when:* the feature freeze is reached with no open data-layer bugs.
 9. **Leak check across all screens.** Add a deallocation unit test for every view model, using a shared `assertDeallocated` helper I provide; run Memory Graph on pushed and presented screens; search the code for `assign(to:on: self)`.
+   *Toolkit ready:* `assertDeallocated` (proven to catch a real Combine cycle), `Lifecycle.logDeinit`, `scripts/check-memory-rules.sh` (run in CI), and the step-by-step [LEAK_CHECK.md](LEAK_CHECK.md) with a results table. The data-layer rows are done.
    *Done when:* every view model's deallocation test passes, `deinit` logs fire for pushed and presented screens (tab roots live as long as the app), Memory Graph shows no leaks, and a screenshot is saved for the slides.
 10. **Presentation and report.** 2–3 slides on the data layer; compile the work report.
     *Done when:* the report lists, for each member, owned areas, PR and commit links, tests written and commit statistics. We give evidence only, with no percentages, and the instructor judges the proportions.
