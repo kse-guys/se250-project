@@ -5,12 +5,24 @@ import UIKit
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
+    /// The app's single repository, created after the launch flags were applied to the file.
+    /// Member 4: pass it into each screen's view model through `AppDependencies`.
+    private(set) var repository: MoodRepository?
+
     func scene(
         _ scene: UIScene,
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+
+        let directory = FileMoodRepository.defaultDirectory
+        do {
+            try AppEnvironment().prepareStore(in: directory)
+        } catch {
+            assertionFailure("Could not apply launch flags: \(error)")
+        }
+        repository = FileMoodRepository(directory: directory)
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = Self.makeTabBarController()

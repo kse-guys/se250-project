@@ -3,9 +3,13 @@ import Foundation
 
 /// Stores mood entries in `entries.json` inside `directory` (ADR 002, 003, 004).
 ///
-/// Concurrency: all file access and all mutable state are confined to the private serial
+/// Concurrency: all file access and the stored entries are confined to the private serial
 /// `queue`. The first block on it is the file read, queued from `init`, so no action can
-/// save before the existing entries are loaded. Results are delivered on the main queue.
+/// save before the existing entries are loaded. The Combine subjects are touched only on
+/// the main queue: one `DispatchQueue.main.async` block publishes the new list and then
+/// completes the action, so the list always arrives first. (Sending from the background
+/// queue while a view model subscribes on main let a `CurrentValueSubject` deliver the same
+/// value twice; our own test caught it.)
 ///
 /// `nonisolated` because Xcode 26 makes types `@MainActor` by default and this type works
 /// on a background queue (ADR 006). `@unchecked Sendable` records the same promise: the
@@ -27,7 +31,7 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     private var entries: [MoodEntry] = []
     private var readFailure: String?
 
-    // Written on `queue`; subscribers receive values on the main queue.
+    // Main queue only.
     private let entriesSubject = CurrentValueSubject<[MoodEntry]?, Never>(nil)
     private let loadOutcomeSubject = CurrentValueSubject<LoadOutcome?, Never>(nil)
 
@@ -49,17 +53,11 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     // MARK: - MoodRepository
 
     var entriesPublisher: AnyPublisher<[MoodEntry], Never> {
-        entriesSubject
-            .compactMap { $0 }
-            .receive(on: DispatchQueue.main)
-            .eraseToAnyPublisher()
+        entriesSubject.compactMap { $0 }.eraseToAnyPublisher()
     }
 
     var loadOutcomePublisher: AnyPublisher<LoadOutcome, Never> {
-        loadOutcomeSubject
-            .compactMap { $0 }
-            .receive(on: DispatchQueue.main)
-            .eraseToAnyPublisher()
+        loadOutcomeSubject.compactMap { $0 }.eraseToAnyPublisher()
     }
 
     func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
@@ -108,8 +106,9 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
 
     // MARK: - Private, on `queue`
 
-    /// Runs `change` on a copy of the entries on `queue`. The copy is saved, then published,
-    /// then the action succeeds, in that order. On any failure nothing changes.
+    /// Runs `change` on a copy of the entries on `queue` and saves it. Then, on the main
+    /// queue, publishes the new list and completes the action, in that order.
+    /// On any failure nothing changes and nothing is published.
     ///
     /// `Future` runs its closure immediately, so the work is queued even if nobody
     /// subscribes, and the result is kept for a subscriber that arrives later.
@@ -118,40 +117,53 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     ) -> AnyPublisher<Void, RepositoryError> {
         Future<Void, RepositoryError> { promise in
             self.queue.async {
-                if let readFailure = self.readFailure {
-                    promise(.failure(.readFailed(readFailure)))
-                    return
+                let result = self.applyAndSave(change)
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success(let newEntries):
+                        self.entriesSubject.send(newEntries)
+                        promise(.success(()))
+                    case .failure(let error):
+                        promise(.failure(error))
+                    }
                 }
-                var updated = self.entries
-                do {
-                    try change(&updated)
-                } catch let error as RepositoryError {
-                    promise(.failure(error))
-                    return
-                } catch {
-                    promise(.failure(.writeFailed(error.localizedDescription)))
-                    return
-                }
-                updated = updated.sortedNewestFirst()
-                do {
-                    try Self.write(updated, to: self.directory)
-                } catch {
-                    promise(.failure(.writeFailed(error.localizedDescription)))
-                    return
-                }
-                self.entries = updated
-                self.entriesSubject.send(updated)
-                promise(.success(()))
             }
         }
-        .receive(on: DispatchQueue.main)
         .eraseToAnyPublisher()
+    }
+
+    /// On `queue`: the new, saved list, or why nothing changed.
+    private func applyAndSave(
+        _ change: (inout [MoodEntry]) throws -> Void
+    ) -> Result<[MoodEntry], RepositoryError> {
+        if let readFailure {
+            return .failure(.readFailed(readFailure))
+        }
+        var updated = entries
+        do {
+            try change(&updated)
+        } catch let error as RepositoryError {
+            return .failure(error)
+        } catch {
+            return .failure(.writeFailed(error.localizedDescription))
+        }
+        updated = updated.sortedNewestFirst()
+        do {
+            try Self.write(updated, to: directory)
+        } catch {
+            return .failure(.writeFailed(error.localizedDescription))
+        }
+        entries = updated
+        return .success(updated)
     }
 
     private func load() {
         let outcome = readStore()
-        loadOutcomeSubject.send(outcome)
-        entriesSubject.send(entries)
+        let loaded = entries
+        DispatchQueue.main.async {
+            self.loadOutcomeSubject.send(outcome)
+            self.entriesSubject.send(loaded)
+        }
     }
 
     /// The four load cases from ADR 002, plus a file written by a newer app version.

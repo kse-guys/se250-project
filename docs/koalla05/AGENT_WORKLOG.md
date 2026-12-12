@@ -223,6 +223,50 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 
 ---
 
+## Session 6 — 2026-12-12 — Implementing milestones 1–5
+
+**Prompt (summary):** "Now you may start implementing the plan step by step."
+
+### What happened
+
+1. **The blocker.** `dev` had no Xcode project, and the roadmap gives creating it to Member 4. The agent asked how to proceed. **I decided:** Member 1 creates the project shell now, so the team is not blocked; Member 4 builds the real tab bar on top of it.
+2. **The project shell.** The agent based it on my HW4 project, which already has the course's Xcode 26 settings:
+   - iOS 18, default MainActor isolation, Swift 5 mode;
+   - **folder-synchronized groups**, so adding a file never changes `project.pbxproj` (this removes the roadmap's main merge-conflict risk);
+   - a shared scheme with code coverage on;
+   - a placeholder three-tab shell.
+3. **Milestones 1–5,** one commit each, every step built and tested on the iPhone 17 simulator (Xcode 26.6):
+
+   | Milestone | What was built | Tests |
+   | --- | --- | --- |
+   | 1 Shared tooling | `MoodJournalUITestCase` (from HW4), app-shell smoke UI test, GitHub Actions workflow with coverage summary | 1 UI test |
+   | 2 Kickoff foundation | `MoodEntry`, `MoodLevel`, `MoodTag`, `WeatherSnapshot`, `MoodRepository` protocol, `InMemoryMoodRepository`, test-only `MockMoodRepository` | 19 unit tests |
+   | 3–4 File repository | `FileMoodRepository`, `StoredEntries` | 22 unit tests |
+   | 5 Demo data and flags | `DemoDataSeeder` (SplitMix64, fixed ids, 7-day streak, tag-to-mood patterns), `AppEnvironment`, wired into `SceneDelegate` | 16 unit tests |
+
+4. **Bugs that tests found during implementation:**
+   - **A real concurrency bug.** With the first design (send on the background queue, then `receive(on: .main)`), a test received the same list **twice**. A `CurrentValueSubject` can do that when a send races with a subscription on another thread. Fix: the subjects are touched only on the main queue, and one main-queue block publishes the list and then completes the action. ADRs 003 and 004 are updated to match.
+   - **A wrong test fixture date** (the "2026-12-01" timestamp was really 2026-11-28). Fixed in the test helper.
+   - **A missing `import Combine`**, required by the member-import-visibility setting.
+5. **One extra the agent added:** a file written by a newer schema version is treated like an unreadable file (kept, writes refused), so older code never overwrites newer data.
+
+### Who did what
+
+| Human (Alla) | Agent (Claude Code) |
+| --- | --- |
+| Decided that Member 1 creates the project shell | Built the project from the HW4 template; wrote all code and tests in this session |
+| Plan, ADRs and all design decisions (sessions 1–4) that the code follows | Found and fixed the double-delivery race; updated ADRs 003/004 and ticked the plan's checks |
+
+### Verification (evidence)
+
+- Full suite: **58 tests passed, 0 failed** (unit and UI), from the `.xcresult` summary.
+- Coverage of the app target: **95.3%** (`xcrun xccov view --report`). The placeholder screen is covered by the UI smoke test.
+- Flakiness: repository tests repeated 20 times, and all unit tests repeated 50 times after the race fix, with no failures.
+- No build warnings. `grep` finds no `import UIKit` in `Model/` or `Services/`. The reviewer's "likely" claim that `nonisolated extension` is valid is now confirmed by the compiler.
+- **Not yet verified:** the GitHub Actions run, since the branch is not pushed. Milestones 6–10 need the other members' screens.
+
+---
+
 <!-- Template for the next sessions:
 
 ## Session N — YYYY-MM-DD — <topic>

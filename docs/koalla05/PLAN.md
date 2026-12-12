@@ -68,15 +68,15 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 
 ## Milestones
 
-1. **Prepare shared tooling.** CI workflow, UI test base class and the accessibility-ID convention, ready to propose to the team.
+1. ✅ **Prepare shared tooling.** CI workflow, UI test base class and the accessibility-ID convention, ready to propose to the team.
    *Done when:* the files are ready to paste into the new repository.
-2. **Kickoff foundation (with the team).** Merge the model, the protocol and the in-memory repository; CI running; UI test base class merged.
+2. ✅ **Kickoff foundation.** *(The Xcode project shell was also created by Member 1, with the team's agreement, because none existed yet.)* Merge the model, the protocol and the in-memory repository; CI running; UI test base class merged.
    *Done when:* Members 2–4 can build their screens against `InMemoryMoodRepository`, coverage is on in the scheme, and the first PR shows a CI result.
-3. **`FileMoodRepository` basics.** Load, add, update and delete, with tests.
+3. ✅ **`FileMoodRepository` basics.** Load, add, update and delete, with tests.
    *Done when:* repository tests pass using a temporary folder.
-4. **`FileMoodRepository` robustness.** Corrupt-file recovery, main-queue delivery, persistence across instances, with tests.
+4. ✅ **`FileMoodRepository` robustness.** Corrupt-file recovery, main-queue delivery, persistence across instances, with tests.
    *Done when:* every repository test in the [acceptance list](#acceptance-checks) passes.
-5. **Demo data and launch flags.** `DemoDataSeeder` and `AppEnvironment` (`-seedDemoData`, `-resetData`) with their tests; help the others get ready to integrate.
+5. ✅ **Demo data and launch flags.** `DemoDataSeeder` and `AppEnvironment` (`-seedDemoData`, `-resetData`) with their tests; help the others get ready to integrate.
    *Done when:* launching with the flag shows ~45 days of data in History.
 6. **Integration (with the team).** Swap the in-memory repository for the file repository in `AppDependencies`.
    *Done when:* a logged mood appears in History and Insights and survives an app relaunch; Member 4's composition root shows the one-time alert for `.recoveredFromCorruptFile`.
@@ -93,26 +93,26 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 
 **Repository unit tests** (`FileMoodRepositoryTests`, each with its own temporary folder)
 
-- [ ] No file → `loadOutcomePublisher` emits `.loaded(count: 0)`, then `entriesPublisher` emits `[]`. Nothing is emitted before the load finishes.
-- [ ] **`add` right after `init`, with an existing file → the earlier entries are kept** (load runs before any save)
-- [ ] Folder does not exist yet → it is created on the first write
-- [ ] `add` then reload in a **new** repository instance → entry is there (data really reaches disk)
-- [ ] Entries are published newest first; two entries in the same second are ordered by `id`, so the order is stable
-- [ ] After a successful `add`, the new list arrives **before** the success value
-- [ ] An `add` that nobody subscribes to is still saved (eager actions)
-- [ ] `update` changes the stored entry; `update` with an unknown id → `.notFound`
-- [ ] `delete` removes only that entry; `deleteAll` empties the file
-- [ ] Publisher values arrive on the main thread
-- [ ] Corrupt file (invalid JSON) → renamed to `entries.corrupt-<timestamp>.json`, repo starts empty, outcome `.recoveredFromCorruptFile`
-- [ ] Unreadable path (the entries file path is a folder) → file left untouched, outcome `.readFailed`, every write fails with `.readFailed`
-- [ ] Failed write (the folder URL points at an existing regular file, so no permission tricks are needed) → `.writeFailed`, in-memory state **unchanged**
-- [ ] 50 `add` calls in a row without waiting → all 50 stored (serial queue keeps them in order)
-- [ ] A failing action leaves the entries unchanged: snapshot before, `XCTAssertEqual` after (the "without mutation" pattern from HW3 and HW5)
-- [ ] A released repository, after its load has finished, is deallocated (weak reference is `nil`); this also guards against the HW4 Xcode 26.3 deallocation crash
+- [x] No file → `loadOutcomePublisher` emits `.loaded(count: 0)`, then `entriesPublisher` emits `[]`. Nothing is emitted before the load finishes.
+- [x] **`add` right after `init`, with an existing file → the earlier entries are kept** (load runs before any save)
+- [x] Folder does not exist yet → it is created on the first write
+- [x] `add` then reload in a **new** repository instance → entry is there (data really reaches disk)
+- [x] Entries are published newest first; two entries in the same second are ordered by `id`, so the order is stable
+- [x] After a successful `add`, the new list arrives **before** the success value
+- [x] An `add` that nobody subscribes to is still saved (eager actions)
+- [x] `update` changes the stored entry; `update` with an unknown id → `.notFound`
+- [x] `delete` removes only that entry; `deleteAll` empties the file
+- [x] Publisher values arrive on the main thread
+- [x] Corrupt file (invalid JSON) → renamed to `entries.corrupt-<timestamp>.json`, repo starts empty, outcome `.recoveredFromCorruptFile`
+- [x] Unreadable path (the entries file path is a folder) → file left untouched, outcome `.readFailed`, every write fails with `.readFailed`
+- [x] Failed write (the folder URL points at an existing regular file, so no permission tricks are needed) → `.writeFailed`, in-memory state **unchanged**
+- [x] 50 `add` calls in a row without waiting → all 50 stored (serial queue keeps them in order)
+- [x] A failing action leaves the entries unchanged: snapshot before, `XCTAssertEqual` after (the "without mutation" pattern from HW3 and HW5)
+- [x] A released repository, after its load has finished, is deallocated (weak reference is `nil`); this also guards against the HW4 Xcode 26.3 deallocation crash
 
 **`AppEnvironment` tests**
 
-- [ ] No flags → neither seed nor reset; each flag alone; both flags; unknown flags ignored
+- [x] No flags → neither seed nor reset; each flag alone; both flags; unknown flags ignored
 
 **UI tests** (`PersistenceUITests`, owned by me)
 
@@ -122,19 +122,19 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 
 **Model tests**
 
-- [ ] `MoodEntry` with `Date()`, including fractions of a second, round-trips through the encoder and decoder exactly, also when encoded on a background queue ([ADR 006](adr/006_mainactor_default_and_nonisolated_data_layer.md))
-- [ ] JSON without a `weather` key still decodes
-- [ ] `MoodLevel` has raw values 1…5 and every case has an emoji
+- [x] `MoodEntry` with `Date()`, including fractions of a second, round-trips through the encoder and decoder exactly, also when encoded on a background queue ([ADR 006](adr/006_mainactor_default_and_nonisolated_data_layer.md))
+- [x] JSON without a `weather` key still decodes
+- [x] `MoodLevel` has raw values 1…5 and every case has an emoji
 
 **Seeder tests**
 
-- [ ] Same seed, clock and calendar → identical entries; all dates within the last 45 days of the injected clock (no flakes at midnight)
-- [ ] `writeStore(in:)` followed by a new `FileMoodRepository` → the repository loads exactly the seeded entries
+- [x] Same seed, clock and calendar → identical entries; all dates within the last 45 days of the injected clock (no flakes at midnight)
+- [x] `writeStore(in:)` followed by a new `FileMoodRepository` → the repository loads exactly the seeded entries
 
 **Team-level**
 
-- [ ] No file in `Model/` or `Services/` imports UIKit
-- [ ] No actor isolation warnings in `Model/` or `Services/`
+- [x] No file in `Model/` or `Services/` imports UIKit
+- [x] No actor isolation warnings in `Model/` or `Services/`
 - [ ] CI green on `main`
 - [ ] Every view model has a passing deallocation test; no `assign(to:on: self)` in the code base
 - [ ] Total coverage shown in CI is ≥ 50% (team target 65%); data layer around 85% is a goal, not a gate

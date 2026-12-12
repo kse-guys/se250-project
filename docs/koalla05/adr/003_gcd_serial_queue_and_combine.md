@@ -15,9 +15,9 @@ Inside `FileMoodRepository`:
 
 - A private serial queue, `DispatchQueue(label: "mood.repository.io", qos: .userInitiated)`, owns the file and the in-memory array. All reads and writes of either happen on it, and only on it.
 - The first block on the queue is the file read, queued from `init`. Every action runs after it, so no save can overwrite entries that were never loaded ([ADR 004](004_repository_api.md), rule 1).
-- Each action builds the new array, writes it to disk, and only **after the write succeeds** sends it to the entries subject. It then completes the action's promise, in that order. If the write fails, the in-memory state is not changed.
+- Each action builds the new array on the queue and writes it to disk. Only **after the write succeeds** does one `DispatchQueue.main.async` block send the list to the entries subject and then complete the action's promise, in that order. If the write fails, the in-memory state is not changed and nothing is published.
+- **The Combine subjects are touched only on the main queue** (revised in session 6). The first version sent from the background queue and used `receive(on: .main)`. Our own test then caught a `CurrentValueSubject` delivering the same list twice when a send on the queue raced with a subscription on main. Publishing from main removes the race, and the main queue's first-in, first-out order makes "list before success" hold by construction.
 - The entries subject is a `CurrentValueSubject<[MoodEntry]?, Never>` that starts as `nil`. It is exposed with `compactMap`, so subscribers get nothing until the load finishes, then always the latest list.
-- The public `entriesPublisher` is `subject.receive(on: DispatchQueue.main).eraseToAnyPublisher()`. Action publishers also deliver on main, so view models never think about threads.
 - The repository and the model types are `nonisolated`, because Xcode 26 makes everything `@MainActor` by default. See [ADR 006](006_mainactor_default_and_nonisolated_data_layer.md).
 
 ## Alternatives considered
@@ -44,5 +44,5 @@ Rejected. File I/O on main is an HIG and performance anti-pattern, and it would 
 - A serial queue is easy to reason about: one operation at a time, in order. A test that calls `add` 50 times in a row, without waiting between calls, proves no update is lost.
 - Writing before publishing means the UI never shows data that was not saved.
 - The repository lives as long as the app, and a queue block that captures `self` strongly is released when it finishes, so there is no reference cycle here. `[weak self]` matters in the **view models' and view controllers'** `sink` closures, which is a review checklist item.
-- Exactly one `receive(on: .main)` per path. An extra hop in a view model could deliver "saved" before the new list ([ADR 004](004_repository_api.md), rule 3).
+- View models must not add `receive(on:)` to the repository's publishers. Values already arrive on main, and an extra hop could deliver "saved" before the new list ([ADR 004](004_repository_api.md), rule 3).
 - Async tests need `XCTestExpectation` because values arrive on a later main-queue turn.

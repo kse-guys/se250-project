@@ -51,7 +51,7 @@ nonisolated enum RepositoryError: Error, Equatable {
 
 1. **Load in `init`.** `FileMoodRepository.init(directory:)` queues the file read on its serial queue straight away. Every action is queued after it on the same queue, so nothing can save first. There is no public `load()` that someone could forget to call.
 2. **Actions are eager.** `add`, `update`, `delete` and `deleteAll` start their work when called and return a `Future`, which stores its result for a subscriber that arrives later. If a caller forgets to subscribe, only the error message is lost, never the save.
-3. **The list updates first, then success.** On the queue, the repository writes the file, sends the new list to the entries subject, and then completes the action's promise. Both reach the main queue through one `receive(on: DispatchQueue.main)` each. Main-queue delivery is first in, first out, so when a view model sees "saved", the list has already changed. View models must not add another `receive(on:)` hop, which could reverse that order.
+3. **The list updates first, then success.** The repository writes the file on its queue. Then one main-queue block sends the new list and completes the action, in that order. When a view model sees "saved", the list has already changed. View models must not add a `receive(on:)` hop, which could reverse that order ([ADR 003](003_gcd_serial_queue_and_combine.md)).
 4. **On failure, nothing changes.** If a write fails, the in-memory list stays as it was, nothing is sent, and the action fails.
 5. **One way to read.** `entriesPublisher` is the only way to read data. There is no `fetch()` that could get out of sync with it.
 
