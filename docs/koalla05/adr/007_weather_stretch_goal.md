@@ -13,13 +13,15 @@ Open-Meteo needs coordinates and no API key. A live call on 2026-12-12 confirmed
 
 1. **Where:** the device location, through CoreLocation "when in use", one reduced-accuracy reading. If permission is denied or the location fails, the entry is saved **without** weather.
 2. **Who attaches it:** the Log view model (Member 2) calls `CurrentWeatherProviding.currentWeather()` when saving and puts the result in `MoodEntry.weather`. The repository stays a pure store: no networking in storage, and saving never waits on the network inside the repository.
+3. **When to ask for permission** (added after the code review, session 9): the Log view model calls `requestPermissionIfNeeded()` when the Log screen appears. The alert is then answered before the first save, so the time spent reading it does not use up the save's 5 s weather timeout. The rejected alternative was pausing the timeout during the alert, which would make the first save wait as long as the user takes to answer.
 
 ## Design
 
 ```swift
 /// What the Log view model sees. Never fails: nil means "save without weather".
 @MainActor protocol CurrentWeatherProviding: AnyObject {
-    func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never>
+    func requestPermissionIfNeeded()                              // call when the Log screen appears
+    func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never> // call when saving
 }
 ```
 

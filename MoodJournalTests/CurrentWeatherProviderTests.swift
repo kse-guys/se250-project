@@ -7,7 +7,11 @@ final class StubLocationProvider: LocationProviding {
     /// `nil` means "never answers" (to test the timeout).
     var result: Result<Coordinate, LocationError>?
 
+    private(set) var authorizationRequests = 0
+
     init(_ result: Result<Coordinate, LocationError>?) { self.result = result }
+
+    func requestAuthorizationIfNeeded() { authorizationRequests += 1 }
 
     func currentCoordinate() -> AnyPublisher<Coordinate, LocationError> {
         guard let result else { return Empty(completeImmediately: false).eraseToAnyPublisher() }
@@ -16,6 +20,7 @@ final class StubLocationProvider: LocationProviding {
 }
 
 final class StubWeatherService: WeatherService, @unchecked Sendable {
+    private static let queue = DispatchQueue(label: "StubWeatherService")
     let result: Result<WeatherSnapshot, WeatherError>
     private(set) var requestedCoordinates: [Coordinate] = []
 
@@ -23,8 +28,10 @@ final class StubWeatherService: WeatherService, @unchecked Sendable {
 
     func currentWeather(at coordinate: Coordinate) -> AnyPublisher<WeatherSnapshot, WeatherError> {
         requestedCoordinates.append(coordinate)
-        // Answer on a background queue, like URLSession does.
-        return result.publisher.receive(on: DispatchQueue.global()).eraseToAnyPublisher()
+        // Answer on a background *serial* queue, like URLSession's delegate queue.
+        // (A concurrent queue such as .global() lets receive(on:) deliver the completion
+        // before the value; that made this stub flaky about 1 in 300 runs.)
+        return result.publisher.receive(on: Self.queue).eraseToAnyPublisher()
     }
 }
 
@@ -78,6 +85,17 @@ final class CurrentWeatherProviderTests: XCTestCase {
     }
 
     func testNoWeatherProviderAlwaysGivesNil() {
-        XCTAssertEqual(firstValue(NoWeatherProvider()), .some(nil))
+        let provider = NoWeatherProvider()
+        provider.requestPermissionIfNeeded() // no-op, must not crash
+        XCTAssertEqual(firstValue(provider), .some(nil))
+    }
+
+    func testRequestPermissionIsForwardedToLocation() {
+        let location = StubLocationProvider(.success(here))
+        let provider = CurrentWeatherProvider(location: location, weather: StubWeatherService(.success(rainy)))
+
+        provider.requestPermissionIfNeeded()
+
+        XCTAssertEqual(location.authorizationRequests, 1)
     }
 }

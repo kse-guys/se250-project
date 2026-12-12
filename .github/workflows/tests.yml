@@ -1,9 +1,8 @@
 name: Tests
 
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -22,12 +21,19 @@ jobs:
           xcodebuild \
             -project MoodJournal.xcodeproj \
             -scheme MoodJournal \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             -enableCodeCoverage YES \
             -parallel-testing-enabled NO \
             test
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: ${{ runner.temp }}/TestResults.xcresult
 
       - name: Coverage report
         if: always()

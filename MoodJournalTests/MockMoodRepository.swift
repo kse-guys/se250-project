@@ -14,6 +14,10 @@ final class MockMoodRepository: MoodRepository {
 
     var nextResult: Result<Void, RepositoryError> = .success(())
 
+    /// When `true`, successful writes also update `entriesPublisher` (list first, then
+    /// success), like the real repositories. Use it when a view model reacts to the list.
+    var echoesWrites = false
+
     private(set) var added: [MoodEntry] = []
     private(set) var updated: [MoodEntry] = []
     private(set) var deletedIDs: [MoodEntry.ID] = []
@@ -34,25 +38,34 @@ final class MockMoodRepository: MoodRepository {
 
     func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
         added.append(entry)
-        return respond()
+        return respond { entries in
+            if !entries.contains(where: { $0.id == entry.id }) { entries.append(entry) }
+        }
     }
 
     func update(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
         updated.append(entry)
-        return respond()
+        return respond { entries in
+            if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index] = entry }
+        }
     }
 
     func delete(id: MoodEntry.ID) -> AnyPublisher<Void, RepositoryError> {
         deletedIDs.append(id)
-        return respond()
+        return respond { entries in entries.removeAll { $0.id == id } }
     }
 
     func deleteAll() -> AnyPublisher<Void, RepositoryError> {
         deleteAllCount += 1
-        return respond()
+        return respond { entries in entries.removeAll() }
     }
 
-    private func respond() -> AnyPublisher<Void, RepositoryError> {
-        nextResult.publisher.eraseToAnyPublisher()
+    private func respond(echo change: (inout [MoodEntry]) -> Void) -> AnyPublisher<Void, RepositoryError> {
+        if echoesWrites, case .success = nextResult {
+            var entries = entriesSubject.value
+            change(&entries)
+            entriesSubject.send(entries.sortedNewestFirst())
+        }
+        return nextResult.publisher.eraseToAnyPublisher()
     }
 }

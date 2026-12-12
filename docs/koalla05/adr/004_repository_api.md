@@ -54,13 +54,15 @@ nonisolated enum RepositoryError: Error, Equatable {
 3. **The list updates first, then success.** The repository writes the file on its queue. Then one main-queue block sends the new list and completes the action, in that order. When a view model sees "saved", the list has already changed. View models must not add a `receive(on:)` hop, which could reverse that order ([ADR 003](003_gcd_serial_queue_and_combine.md)).
 4. **On failure, nothing changes.** If a write fails, the in-memory list stays as it was, nothing is sent, and the action fails.
 5. **One way to read.** `entriesPublisher` is the only way to read data. There is no `fetch()` that could get out of sync with it.
+6. **A repeated `add` changes nothing and succeeds** (decided by Alla after the code review, session 9). History keys its cells by `id`, so a duplicate would crash the diffable data source. A double-tapped Save is now harmless and never shows an error.
+7. **A read failure is not an empty journal.** After `.readFailed`, `entriesPublisher` emits `[]` so screens can render. A screen's empty state must check `loadOutcomePublisher` and show an error instead of "No entries yet".
 
 ### Test doubles
 
 | Type | Lives in | Used for | Delivery |
 | --- | --- | --- | --- |
 | `InMemoryMoodRepository` | App target | Screens before the file repository is ready (the roadmap's kickoff "mock" is this type) | Same as the file version: `DispatchQueue.main.async`, list first, then success |
-| `MockMoodRepository` | Unit test target | View model tests: records calls, returns `Fail(error:)` or `Just(())` as configured | Synchronous, so tests stay short |
+| `MockMoodRepository` | Unit test target | View model tests: records calls, returns `Fail(error:)` or `Just(())` as configured. Set `echoesWrites = true` when the view model reacts to the list changing | Synchronous, so tests stay short |
 
 `InMemoryMoodRepository` deliberately copies the file repository's timing. If it updated instantly, screens built against it all morning could break at integration.
 

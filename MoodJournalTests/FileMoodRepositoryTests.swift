@@ -162,6 +162,16 @@ final class FileMoodRepositoryTests: XCTestCase {
         XCTAssertEqual(currentEntries(makeRepository()), [entry])
     }
 
+    func testAddingTheSameIdTwiceStoresItOnce() {
+        let repository = makeRepository()
+        let entry = Fixtures.entry()
+
+        XCTAssertNil(awaitCompletion(repository.add(entry)))
+        XCTAssertNil(awaitCompletion(repository.add(entry)), "a repeated add still succeeds")
+
+        XCTAssertEqual(currentEntries(makeRepository()), [entry])
+    }
+
     func testFiftyAddsInARowAreAllStored() {
         let repository = makeRepository()
         let entries = (0..<50).map { Fixtures.entry(daysAgo: Double($0)) }
@@ -281,6 +291,32 @@ final class FileMoodRepositoryTests: XCTestCase {
             return XCTFail("Writes must be refused")
         }
         XCTAssertEqual(try Data(contentsOf: fileURL), originalData)
+    }
+
+    func testNewerFileThatCannotBeDecodedIsKeptNotTreatedAsCorrupt() throws {
+        // A future app version added a tag this version does not know.
+        let json = #"{"schemaVersion":2,"entries":[{"id":"00000000-0000-0000-0000-000000000001","date":0,"mood":3,"tags":["music"],"note":""}]}"#
+        try writeRawFile(json)
+        let repository = makeRepository()
+
+        XCTAssertEqual(awaitValue(repository.loadOutcomePublisher), .readFailed("Unsupported schema version 2"))
+        XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8), json, "the newer file must stay in place")
+    }
+
+    func testSecondCorruptFileInTheSameSecondGetsItsOwnBackup() throws {
+        try writeRawFile("first broken file")
+        XCTAssertNotNil(awaitValue(makeRepository().loadOutcomePublisher))
+        try writeRawFile("second broken file")
+
+        let outcome = awaitValue(makeRepository().loadOutcomePublisher)
+
+        guard case .recoveredFromCorruptFile(let backup) = outcome else {
+            return XCTFail("Expected recovery, got \(String(describing: outcome))")
+        }
+        XCTAssertNotEqual(backup.lastPathComponent, "entries.corrupt-20261201T120000.json")
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "second broken file")
+        let backups = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasPrefix("entries.corrupt-") }
+        XCTAssertEqual(backups.count, 2, "the first backup must not be overwritten")
     }
 
     func testFailedWriteReportsErrorAndChangesNothing() throws {

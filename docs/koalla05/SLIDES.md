@@ -1,6 +1,6 @@
 # Slide notes — Member 1: data layer
 
-Draft for the final presentation (2–3 slides plus a backup). Numbers are as of 2026-12-12, before integration. Update them from the final CI coverage report.
+Draft for the final presentation (2–3 slides plus a backup). Numbers are as of 2026-12-12 (after the code review), before integration. Update them from the final CI coverage report.
 
 ---
 
@@ -75,13 +75,14 @@ queue.async {                             // file I/O stays off the main thread
 
 | Area | Tests | What they prove |
 | --- | --- | --- |
-| File repository | 22 | add before load keeps old data, ordering, main-thread delivery, corrupt and unreadable files, write failure, 50 saves in a row, deallocation |
+| File repository | 24 | add before load keeps old data, ordering, main-thread delivery, duplicate ids, corrupt, unreadable and newer-version files, write failure, 50 saves in a row |
 | Model + errors | 9 | round trip keeps fractions of a second, encoding works off the main thread, no paths leaked in messages |
-| In-memory + mock | 11 | the stand-ins behave like the real thing, so screens did not break at integration |
-| Demo data + launch flags | 18 | same seed → same data, 7-day streak, reset and seed order |
-| Weather | 21 | stubbed network (no real calls), fake location manager, timeout |
+| In-memory + mock | 14 | the stand-ins behave like the real thing, so screens did not break at integration |
+| Demo data, launch flags, app services | 21 | same seed → same data, 7-day streak even just after midnight, reset and seed order, one store per app |
+| Weather | 23 | stubbed network (no real calls), fake location manager, timeout |
+| Leak checking | 6 | the helper catches a real retain cycle; repositories, weather provider and a view controller are freed |
 | App shell (UI) | 1 | the three tabs open |
-| **Total** | **82** (81 unit + 1 UI) | **app coverage 96.0%**; all unit tests repeated 30–50× with no flakes |
+| **Total** | **98** (97 unit + 1 UI) | **app coverage 96.6%**; unit tests repeated 150× with no failures after fixing one flaky test stub |
 
 - Every test uses its own temporary folder, and none touch the real network.
 - `-resetData`, `-seedDemoData` and `-disableWeather` give UI tests a known state.

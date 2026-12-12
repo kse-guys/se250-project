@@ -16,17 +16,18 @@ Entries must survive app restarts. Nothing leaves the device: no accounts, no ba
 - Contents: an envelope `{ "schemaVersion": 1, "entries": [MoodEntry] }`, encoded with `JSONEncoder` using the **default** date strategy (`.deferredToDate`, a `Double`).
   - We do not use `.iso8601`: it drops fractions of a second, so an entry would not equal itself after saving and reloading, and every round-trip and `XCTAssertEqual` test would fail.
   - The file is less readable by a person, but nobody reads it.
-- Every change rewrites the whole file with `Data.write(to:options: .atomic)`. The system writes to a temp file and renames it, so a crash mid-write never leaves half a file.
+- Every change rewrites the whole file with `Data.write(to:options: [.atomic, .completeFileProtection])`. The system writes to a temp file and renames it, so a crash mid-write never leaves half a file. Mood notes are private, so the file is encrypted while the device is locked (added after the code review, session 9).
 - Before the first write, the folder is created with `createDirectory(withIntermediateDirectories: true)`; `Data.write` fails if the folder is missing.
 - The repository's initialiser takes the folder URL. Tests pass a fresh temporary folder that does not exist yet, which also tests folder creation.
 
-**On load** (run in the repository's `init`, see [ADR 004](004_repository_api.md)), there are four cases:
+**On load** (run in the repository's `init`, see [ADR 004](004_repository_api.md)), there are five cases:
 
 | Situation | What happens | `LoadOutcome` |
 | --- | --- | --- |
 | No file | Start empty | `.loaded(count: 0)` |
 | File decodes | Use it | `.loaded(count:)` |
-| File **decodes wrongly** (a `DecodingError`) | Rename it to `entries.corrupt-<timestamp>.json`, start empty, tell the user once | `.recoveredFromCorruptFile(backup:)` |
+| File from a **newer app version** (`schemaVersion` above ours). It is read **before** the entries, because a newer app's entries may not decode in this version | Keep it untouched, start empty, **refuse all writes** | `.readFailed(_)` |
+| File **decodes wrongly** (a `DecodingError`) | Rename it to `entries.corrupt-<timestamp>.json` (plus a short random suffix if that name is taken), start empty, tell the user once | `.recoveredFromCorruptFile(backup:)` |
 | File **cannot be read** (any other error, e.g. permissions or file protection before first unlock) | Keep the file untouched, start empty, **refuse all writes** with `.readFailed` | `.readFailed(_)` |
 
 Only a file that really is corrupt gets moved aside. A valid file that could not be read is never replaced by an empty one. The app never crashes and never overwrites user data silently.

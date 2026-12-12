@@ -11,6 +11,11 @@ nonisolated struct StoredEntries: Codable, Equatable, Sendable {
     var schemaVersion: Int
     var entries: [MoodEntry]
 
+    /// Just the version, decoded before the entries (a newer app's entries may not decode).
+    nonisolated struct Header: Decodable, Sendable {
+        var schemaVersion: Int
+    }
+
     init(entries: [MoodEntry], schemaVersion: Int = StoredEntries.currentSchemaVersion) {
         self.schemaVersion = schemaVersion
         self.entries = entries

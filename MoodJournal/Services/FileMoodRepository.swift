@@ -56,8 +56,11 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
         loadOutcomeSubject.compactMap { $0 }.eraseToAnyPublisher()
     }
 
+    /// Adding an id that is already stored changes nothing and still succeeds, so a
+    /// double-tapped Save can never create a duplicate (History keys its cells by id).
     func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
         perform { entries in
+            guard !entries.contains(where: { $0.id == entry.id }) else { return }
             entries.append(entry)
         }
     }
@@ -177,18 +180,20 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
             return .readFailed(error.localizedDescription)
         }
 
+        // Read the version first: a newer app may store entries this version cannot decode,
+        // and such a file must be kept, not treated as corrupt.
+        if let header = try? JSONDecoder().decode(StoredEntries.Header.self, from: data),
+           header.schemaVersion > StoredEntries.currentSchemaVersion {
+            let message = "Unsupported schema version \(header.schemaVersion)"
+            readFailure = message
+            return .readFailed(message)
+        }
+
         let stored: StoredEntries
         do {
             stored = try JSONDecoder().decode(StoredEntries.self, from: data)
         } catch {
             return recoverFromCorruptFile()
-        }
-
-        guard stored.schemaVersion <= StoredEntries.currentSchemaVersion else {
-            // Written by a newer version of the app: never overwrite it with older code.
-            let message = "Unsupported schema version \(stored.schemaVersion)"
-            readFailure = message
-            return .readFailed(message)
         }
 
         entries = stored.entries.sortedNewestFirst()
@@ -198,7 +203,10 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     private func recoverFromCorruptFile() -> LoadOutcome {
         let stamp = now().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)
             .dateSeparator(.omitted).timeSeparator(.omitted))
-        let backup = directory.appending(path: "entries.corrupt-\(stamp).json")
+        var backup = directory.appending(path: "entries.corrupt-\(stamp).json")
+        if FileManager.default.fileExists(atPath: backup.path) {
+            backup = directory.appending(path: "entries.corrupt-\(stamp)-\(UUID().uuidString.prefix(8)).json")
+        }
         do {
             try FileManager.default.moveItem(at: fileURL, to: backup)
         } catch {
@@ -213,6 +221,7 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     private static func write(_ entries: [MoodEntry], to directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(StoredEntries(entries: entries))
-        try data.write(to: directory.appending(path: fileName), options: .atomic)
+        // Mood notes are private: encrypted while the device is locked.
+        try data.write(to: directory.appending(path: fileName), options: [.atomic, .completeFileProtection])
     }
 }

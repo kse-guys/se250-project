@@ -29,7 +29,12 @@ nonisolated enum DemoDataSeeder {
             for _ in 0..<entriesToday {
                 let minutes = Int.random(in: (8 * 60)...(21 * 60), using: &generator)
                 guard var date = calendar.date(byAdding: .minute, value: minutes, to: day) else { continue }
-                if date > now { date = now.addingTimeInterval(-Double(Int.random(in: 1...120, using: &generator)) * 60) }
+                if date > now {
+                    // Later today than "now": move it into the past, but never before midnight,
+                    // so today keeps its entry and the streak holds even at 00:30.
+                    let earlier = now.addingTimeInterval(-Double(Int.random(in: 1...120, using: &generator)) * 60)
+                    date = max(earlier, today)
+                }
                 let isWeekend = calendar.isDateInWeekend(day)
                 let tags = randomTags(isWeekend: isWeekend, using: &generator)
                 let mood = mood(for: tags, isWeekend: isWeekend, using: &generator)

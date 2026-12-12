@@ -27,6 +27,33 @@ final class MockMoodRepositoryTests: XCTestCase {
         XCTAssertEqual(awaitCompletion(mock.add(Fixtures.entry())), .writeFailed("disk full"))
     }
 
+    func testEchoesWritesWhenAsked() {
+        let mock = MockMoodRepository()
+        mock.echoesWrites = true
+        let original = Fixtures.entry(mood: .bad)
+        var entry = original
+        var received: [[MoodEntry]] = []
+        let cancellable = mock.entriesPublisher.sink { received.append($0) }
+
+        XCTAssertNil(awaitCompletion(mock.add(entry)))
+        entry.mood = .good
+        XCTAssertNil(awaitCompletion(mock.update(entry)))
+        XCTAssertNil(awaitCompletion(mock.delete(id: entry.id)))
+
+        XCTAssertEqual(received, [[], [original], [entry], []])
+        cancellable.cancel()
+    }
+
+    func testDoesNotEchoFailedWrites() {
+        let mock = MockMoodRepository()
+        mock.echoesWrites = true
+        mock.nextResult = .failure(.writeFailed("disk full"))
+
+        _ = awaitCompletion(mock.add(Fixtures.entry()))
+
+        XCTAssertEqual(awaitValue(mock.entriesPublisher), [])
+    }
+
     func testPublishesSentEntriesImmediately() {
         let mock = MockMoodRepository()
         let entry = Fixtures.entry()

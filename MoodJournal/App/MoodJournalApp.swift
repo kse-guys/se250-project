@@ -2,6 +2,9 @@ import UIKit
 
 @main
 final class MoodJournalApp: UIResponder, UIApplicationDelegate {
+    /// Created on first use and then shared by every scene (see `AppServices`).
+    private(set) lazy var services = AppServices.make()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil

@@ -15,7 +15,7 @@ SWIFT_VERSION = 5.0
 
 With this default, **every type without an annotation is `@MainActor`**, including plain structs and their `Codable` conformances. That clashes with ADR 003:
 
-- `FileMoodRepository` reads and writes its state inside `ioQueue.async { … }`, which is not the main actor.
+- `FileMoodRepository` reads and writes its state inside `queue.async { … }`, which is not the main actor.
 - `JSONEncoder().encode(entries)` runs on that queue. A main-actor-isolated `Codable` conformance must not be used there.
 
 We have already hit this in this course. In HW4 (Catinder), `FavoritesStore` and `BreedFilter` had to be marked `nonisolated`. The MainActor-isolated version of a plain class also crashed on deallocation in unit tests with Xcode 26.3 (`pointer being freed was not allocated`), which was seen on CI; Xcode 26.6 did not reproduce it.
@@ -33,12 +33,12 @@ nonisolated enum MoodTag: String, CaseIterable, Codable { … }
 nonisolated struct WeatherSnapshot: Codable, Hashable { … }
 nonisolated enum RepositoryError: Error, Equatable { … }
 nonisolated enum LoadOutcome: Equatable { … }
-nonisolated struct StoredEntries: Codable { … }      // file envelope, encoded on ioQueue
+nonisolated struct StoredEntries: Codable { … }      // file envelope, encoded on queue
 nonisolated enum DemoDataSeeder { … }                // runs before the UI exists
 nonisolated struct SeededGenerator: RandomNumberGenerator { … }
 nonisolated struct AppEnvironment { … }
 
-/// All mutable state is confined to `ioQueue`; see ADR 003.
+/// All mutable state is confined to `queue`; see ADR 003.
 nonisolated final class FileMoodRepository: MoodRepository { … }
 ```
 
@@ -67,7 +67,7 @@ Rejected in ADR 003: it needs bridging glue to Combine, and the rubric names GCD
 - The data layer's isolation is explicit and visible in code review. "Why is this `nonisolated`?" has a one-line answer, which makes a good slide.
 - `FileMoodRepository` is not checked by the compiler for data races. Its safety comes from confining its state to the serial queue, so:
   - its stored state is `private`;
-  - every access goes through `ioQueue`;
+  - every access goes through `queue`;
   - a test of 50 back-to-back `add` calls checks that no update is lost.
 - **Test targets do not get the default isolation** (verified in HW4's `project.pbxproj`: only the app target sets it). Every test class that touches the repository or a view model is marked `@MainActor`, as in HW4.
 

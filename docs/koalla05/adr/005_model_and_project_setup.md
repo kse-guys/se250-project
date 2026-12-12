@@ -86,3 +86,16 @@ Dates are always relative to "today", so the demo never shows a stale streak. No
 
 - **Hidden debug button:** rejected because it needs the Settings screen, which is a stretch goal.
 - **Bundled JSON file:** rejected because fixed dates go stale and the streak would show 0 on presentation day.
+
+### 7. One window, one store (added after the code review, session 9)
+
+The Xcode template allows several windows (iPad), and each window's `SceneDelegate` created its own `FileMoodRepository`. Two repositories hold separate copies of the entries, so a save in one window would overwrite the other's newer entries. Launch flags would also run once per window and could reset a live store.
+
+**Decided by Alla: both fixes.**
+
+- `AppServices` (the repository and the weather provider) is created **once per app process**, lazily, in the app delegate. Every scene reuses it.
+- Multiple windows are switched off: `Config/MoodJournal-Info.plist` sets `UIApplicationSupportsMultipleScenes = false`.
+  - It is kept outside the synchronized `MoodJournal/` folder, so it is not copied as a resource.
+  - It is merged with the generated keys.
+  - The `INFOPLIST_KEY_…` build setting had no effect on the generated manifest; this was checked in the built `Info.plist`.
+

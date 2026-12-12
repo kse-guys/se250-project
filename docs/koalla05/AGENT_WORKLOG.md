@@ -281,7 +281,7 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
    | Where the weather is for | Device location (CoreLocation) |
    | Who attaches weather to an entry | The Log view model asks a service when saving; the repository stays a pure store |
 
-   I also decided against an early PR. All work stays on `member1/data-layer` until the single final PR.
+   I also decided against an early PR. All work stays on `member1/data-layer` (later renamed `alla/data-layer`, session 9) until the single final PR.
 2. **Checking the API first.** Before designing, the agent made one live Open-Meteo request (central Kyiv's public coordinates, nothing personal). It confirmed the response shape and the HTTP 400 error format. A copy of that real response is used as a test fixture.
 3. **The design** is recorded in [ADR 007](adr/007_weather_stretch_goal.md). Then the code:
    - `CoreLocationProvider`: permission flow, one reading, concurrent requests share it;
@@ -337,6 +337,52 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 
 - **87 tests: 86 passed and 1 expected failure** (the helper catching the planted cycle), 0 unexpected failures. App coverage is 95.7%. No build warnings.
 - **Still to do (team):** the results table rows for Members 2–4, the Memory Graph run and the screenshot, once their screens exist.
+
+---
+
+## Session 9 — 2026-12-12 — Independent code review before the PR
+
+**Prompt (summary):** "Okay great, now run an independent check. If everything is good we will open the PR to dev after my approval."
+
+### Who did what
+
+| Human (Alla) | Agent (Claude Code) |
+| --- | --- |
+| Asked for an independent check before the single PR | Ran a separate reviewer agent over the whole branch: **no blockers, 10 findings** |
+| Decided 4 questions (below) | Applied the fixes, wrote tests for each, updated ADRs 002 and 004–007, the plan and the slide notes |
+| Renamed the branch to `alla/data-layer` and pushed it (the agent did not push) | Updated the docs to the new branch name from this session on |
+| Will approve or reject opening the PR into `dev` | Did **not** open the PR; waiting for approval |
+
+**Alla's decisions:**
+
+1. **Same id added twice:** ignore it and succeed (ADR 004, rule 6).
+2. **Several windows:** both fixes, one shared store (`AppServices`) and one window only (`Config/MoodJournal-Info.plist`) (ADR 005 §7).
+3. **Location permission:** asked when the Log screen opens, through `requestPermissionIfNeeded()` (ADR 007, decision 3).
+4. **CI:** runs only on PRs and manually.
+
+**Added by the agent without asking, for review:**
+
+- The file's `schemaVersion` is read before the entries. A file from a newer app is kept and writes are refused, instead of being moved aside as corrupt.
+- A random suffix when a corrupt-file backup name is already taken.
+- `.completeFileProtection` on the journal file.
+- Demo seed: just after midnight, today's entry could land in the future; it is now clamped to today.
+- `MockMoodRepository.echoesWrites`, for view models that react to the list.
+- CI: `OS=latest` for the simulator, and the `.xcresult` is uploaded when a run fails.
+- Doc fixes: the read-failure state emits `[]`, so screens must check `loadOutcomePublisher`.
+
+**Found while verifying:** a flaky test stub. `StubWeatherService` used `receive(on: .global())`, and on a concurrent queue Combine can deliver the completion before the value. It now uses a private serial queue. One run also failed with "Mach error -308 server died", a simulator crash, not a test failure.
+
+**Not fixed (known):**
+
+- No `Assets.xcassets`, so no app icon. Left for Member 4 (UI).
+- Unit tests run inside the app, so the app's scene reads the simulator's real store during unit runs. It only reads, so it was left as is.
+
+### Verification
+
+- **98 tests: 97 passed and 1 expected failure**, 0 unexpected failures. App coverage is 96.6%. No build warnings.
+- After the stub fix, all unit tests repeated 150 times (5 runs × 30 iterations) with no failures.
+- The built `Info.plist` has `UIApplicationSupportsMultipleScenes = false` and still has the location usage text.
+- The first CI run (Xcode 26.3) happens when the PR opens.
 
 ---
 

@@ -4,6 +4,10 @@ import Foundation
 /// What the Log view model uses when saving an entry (ADR 007).
 /// Never fails: `nil` means "save the entry without weather".
 protocol CurrentWeatherProviding: AnyObject {
+    /// Call when the Log screen appears, so the location permission alert is answered
+    /// before the first save and does not eat into the save's 5 s weather timeout.
+    func requestPermissionIfNeeded()
+
     /// Starts immediately; delivers exactly one value on the main queue.
     func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never>
 }
@@ -31,6 +35,10 @@ final class CurrentWeatherProvider: CurrentWeatherProviding {
 
     deinit { Lifecycle.logDeinit(self) }
 
+    func requestPermissionIfNeeded() {
+        location.requestAuthorizationIfNeeded()
+    }
+
     func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never> {
         let weather = self.weather
         return location.currentCoordinate()
@@ -46,6 +54,8 @@ final class CurrentWeatherProvider: CurrentWeatherProviding {
 
 /// Used when weather is switched off (`-disableWeather`, UI tests, or if the stretch goal is dropped).
 final class NoWeatherProvider: CurrentWeatherProviding {
+    func requestPermissionIfNeeded() {}
+
     func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never> {
         Just(nil).eraseToAnyPublisher()
     }

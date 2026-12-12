@@ -31,8 +31,10 @@ final class InMemoryMoodRepository: MoodRepository {
         loadOutcomeSubject.compactMap { $0 }.eraseToAnyPublisher()
     }
 
+    /// Same rule as the file repository: a repeated id is ignored and still succeeds.
     func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError> {
         apply { entries in
+            guard !entries.contains(where: { $0.id == entry.id }) else { return }
             entries.append(entry)
         }
     }

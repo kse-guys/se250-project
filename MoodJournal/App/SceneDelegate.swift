@@ -5,12 +5,6 @@ import UIKit
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
-    /// The app's single repository, created after the launch flags were applied to the file.
-    /// Member 4: pass it into each screen's view model through `AppDependencies`.
-    private(set) var repository: MoodRepository?
-
-    /// Weather for new entries (ADR 007). Member 2: pass it into `LogMoodViewModel`.
-    private(set) var weatherProvider: CurrentWeatherProviding?
 
     func scene(
         _ scene: UIScene,
@@ -19,15 +13,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let environment = AppEnvironment()
-        let directory = FileMoodRepository.defaultDirectory
-        do {
-            try environment.prepareStore(in: directory)
-        } catch {
-            assertionFailure("Could not apply launch flags: \(error)")
-        }
-        repository = FileMoodRepository(directory: directory)
-        weatherProvider = environment.makeWeatherProvider()
+        // Shared by every window: services.repository for all screens, and
+        // services.weatherProvider for LogMoodViewModel (Member 2, ADR 007).
+        guard let services = (UIApplication.shared.delegate as? MoodJournalApp)?.services else { return }
+        _ = services
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = Self.makeTabBarController()

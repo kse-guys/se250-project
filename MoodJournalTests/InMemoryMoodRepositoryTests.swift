@@ -45,6 +45,16 @@ final class InMemoryMoodRepositoryTests: XCTestCase {
         XCTAssertEqual(awaitValue(repository.entriesPublisher, where: { !$0.isEmpty }), [entry])
     }
 
+    func testAddingTheSameIdTwiceStoresItOnce() {
+        let repository = InMemoryMoodRepository()
+        let entry = Fixtures.entry()
+
+        XCTAssertNil(awaitCompletion(repository.add(entry)))
+        XCTAssertNil(awaitCompletion(repository.add(entry)))
+
+        XCTAssertEqual(awaitValue(repository.entriesPublisher), [entry])
+    }
+
     func testUpdateReplacesEntry() {
         var entry = Fixtures.entry(mood: .bad)
         let repository = InMemoryMoodRepository(entries: [entry])

@@ -9,6 +9,9 @@ nonisolated enum LocationError: Error, Equatable, Sendable {
 
 /// One location reading, asking for permission first if needed (ADR 007).
 protocol LocationProviding: AnyObject {
+    /// Shows the system permission alert if the user has not decided yet; otherwise does nothing.
+    func requestAuthorizationIfNeeded()
+
     /// Starts immediately. Delivered on the main queue.
     func currentCoordinate() -> AnyPublisher<Coordinate, LocationError>
 }
@@ -40,6 +43,11 @@ final class CoreLocationProvider: NSObject, LocationProviding {
     }
 
     deinit { Lifecycle.logDeinit(self) }
+
+    func requestAuthorizationIfNeeded() {
+        guard manager.authorizationStatus == .notDetermined else { return }
+        manager.requestWhenInUseAuthorization()
+    }
 
     func currentCoordinate() -> AnyPublisher<Coordinate, LocationError> {
         Future { [weak self] promise in

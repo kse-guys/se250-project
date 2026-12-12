@@ -63,13 +63,15 @@ All paths are inside the app target. Nothing here imports UIKit.
 | `Services/Weather/WeatherService.swift` | `WeatherService` protocol, `OpenMeteoWeatherService` (request URL, status check, decoding, WMO code → condition) |
 | `Services/Weather/LocationProvider.swift` | `LocationProviding`, `CoreLocationProvider` (permission, one reading, shared result for concurrent requests) |
 | `Services/Weather/CurrentWeatherProvider.swift` | Location → weather pipeline with a timeout, never fails; `NoWeatherProvider` |
+| `App/AppServices.swift` | Repository and weather provider created **once per app process** (app delegate), shared by every scene |
+| `Config/MoodJournal-Info.plist` | Turns multiple windows off; merged with the generated Info.plist |
 | `App/AppEnvironment.swift` | Parses `-seedDemoData`, `-resetData` and `-disableWeather` from an injected arguments array. Member 4's `SceneDelegate` calls it before building the first screen. |
 | `MoodJournalUITests/PersistenceUITests.swift` | Relaunch test: an entry survives terminate and relaunch, a deleted one stays deleted, `-resetData` clears everything |
 | `MoodJournalUITests/MoodJournalUITestCase.swift` | Shared base class for all UI tests (from HW4's `CatinderUITestCase`): launch helper, `element(app, id)`, 20 s predicate waits |
 | `App/Lifecycle.swift` | `Lifecycle.logDeinit(self)`: debug-only deinit logging for the leak check |
 | `MoodJournalTests/LeakChecking.swift` | `assertDeallocated` test helper for every view model and pushed or presented view controller |
 | `scripts/check-memory-rules.sh` | Fails CI on `assign(to:on: self)` |
-| `.github/workflows/tests.yml` | CI from HW4: macos-15, Xcode 26.3, `xcodebuild … -enableCodeCoverage YES -parallel-testing-enabled NO test`, then prints the `xcrun xccov view --report` total on every push and PR |
+| `.github/workflows/tests.yml` | CI from HW4: macos-15, Xcode 26.3, `xcodebuild … -enableCodeCoverage YES -parallel-testing-enabled NO test`, then prints the `xcrun xccov view --report` total on every PR and on manual runs; pinned to the newest iPhone 17 simulator; uploads the `.xcresult` when a run fails |
 
 Model, repository, envelope, seeder and `AppEnvironment` types, and their extensions, are `nonisolated`. Everything UI-facing stays MainActor. Test classes are marked `@MainActor` because test targets do not get the default isolation ([ADR 006](adr/006_mainactor_default_and_nonisolated_data_layer.md)).
 
@@ -117,6 +119,13 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 - [x] Unreadable path (the entries file path is a folder) → file left untouched, outcome `.readFailed`, every write fails with `.readFailed`
 - [x] Failed write (the folder URL points at an existing regular file, so no permission tricks are needed) → `.writeFailed`, in-memory state **unchanged**
 - [x] 50 `add` calls in a row without waiting → all 50 stored (serial queue keeps them in order)
+- [x] Adding the same id twice stores it once and both calls succeed (review fix)
+- [x] A newer-version file whose entries cannot be decoded is kept, not moved aside (review fix)
+- [x] A second corrupt file in the same second gets its own backup (review fix)
+- [x] Demo streak holds when the app is opened just after midnight (review fix)
+- [x] Mock repository can echo successful writes to its list (review fix)
+- [x] One `AppServices` per app process; multiple windows off (review fix)
+- [x] Weather permission can be asked before the first save (`requestPermissionIfNeeded`) (review fix)
 - [x] A failing action leaves the entries unchanged: snapshot before, `XCTAssertEqual` after (the "without mutation" pattern from HW3 and HW5)
 - [x] A released repository, after its load has finished, is deallocated (weak reference is `nil`); this also guards against the HW4 Xcode 26.3 deallocation crash
 
@@ -154,7 +163,7 @@ Contract the other members code against: [ADR 004](adr/004_repository_api.md#dec
 
 - [x] No file in `Model/` or `Services/` imports UIKit
 - [x] No actor isolation warnings in `Model/` or `Services/`
-- [ ] CI green on `main`
+- [ ] CI green on the PR into `dev`
 - [ ] Every view model has a passing deallocation test; no `assign(to:on: self)` in the code base
 - [ ] Total coverage shown in CI is ≥ 50% (team target 65%); data layer around 85% is a goal, not a gate
 

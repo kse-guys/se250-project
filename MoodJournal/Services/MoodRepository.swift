@@ -8,8 +8,11 @@ import Foundation
 @MainActor
 protocol MoodRepository: AnyObject {
     /// All entries, newest first (ties broken by `id`). Replays the latest value to new
-    /// subscribers. Emits nothing until the store has been read, so screens never show a
-    /// false "no entries" state. Values are delivered on the main queue.
+    /// subscribers. Emits nothing until the store has been read. Values are delivered on
+    /// the main queue.
+    ///
+    /// After a read failure it emits `[]`, but the journal is not really empty: a screen's
+    /// empty state must check `loadOutcomePublisher` for `.readFailed` and show an error instead.
     var entriesPublisher: AnyPublisher<[MoodEntry], Never> { get }
 
     /// The result of the initial read, emitted once and replayed to new subscribers.
@@ -17,6 +20,7 @@ protocol MoodRepository: AnyObject {
 
     /// Each action starts its work immediately, even without a subscriber (eager).
     /// On success the new list is delivered on `entriesPublisher` *before* the action's value.
+    /// `add` with an id that is already stored changes nothing and succeeds (idempotent).
     func add(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError>
     func update(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError>
     func delete(id: MoodEntry.ID) -> AnyPublisher<Void, RepositoryError>

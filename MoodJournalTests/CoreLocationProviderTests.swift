@@ -40,6 +40,18 @@ final class CoreLocationProviderTests: XCTestCase {
         XCTAssertTrue(manager.delegate === provider)
     }
 
+    func testRequestAuthorizationOnlyAsksWhenUndecided() {
+        let undecided = FakeLocationManager(status: .notDetermined)
+        CoreLocationProvider(manager: undecided).requestAuthorizationIfNeeded()
+        XCTAssertEqual(undecided.authorizationRequests, 1)
+
+        for status in [CLAuthorizationStatus.authorizedWhenInUse, .denied, .restricted] {
+            let manager = FakeLocationManager(status: status)
+            CoreLocationProvider(manager: manager).requestAuthorizationIfNeeded()
+            XCTAssertEqual(manager.authorizationRequests, 0, "must not ask again when \(status.rawValue)")
+        }
+    }
+
     func testAuthorizedRequestsLocationAndDeliversIt() {
         let manager = FakeLocationManager(status: .authorizedWhenInUse)
         let provider = CoreLocationProvider(manager: manager)

@@ -41,10 +41,27 @@ final class DemoDataSeederTests: XCTestCase {
     }
 
     func testLastSevenDaysAllHaveEntriesForTheStreak() throws {
-        let days = Set(makeEntries().map { calendar.startOfDay(for: $0.date) })
+        try assertStreak(at: now)
+    }
+
+    /// Review finding: just after midnight, today's entries must not slip into yesterday.
+    func testStreakHoldsJustAfterMidnight() throws {
+        let startOfToday = calendar.startOfDay(for: now)
+        try assertStreak(at: startOfToday)
+        try assertStreak(at: startOfToday.addingTimeInterval(30 * 60))
+        for seed: UInt64 in 1...20 {
+            try assertStreak(at: startOfToday.addingTimeInterval(10 * 60), seed: seed)
+        }
+    }
+
+    private func assertStreak(at now: Date, seed: UInt64 = DemoDataSeeder.defaultSeed,
+                              file: StaticString = #filePath, line: UInt = #line) throws {
+        let entries = makeEntries(seed: seed, now: now)
+        let days = Set(entries.map { calendar.startOfDay(for: $0.date) })
+        XCTAssertTrue(entries.allSatisfy { $0.date <= now }, "future entry", file: file, line: line)
         for offset in 0..<DemoDataSeeder.guaranteedStreakDays {
             let day = try XCTUnwrap(calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: now)))
-            XCTAssertTrue(days.contains(day), "no entry \(offset) days ago")
+            XCTAssertTrue(days.contains(day), "no entry \(offset) days ago (seed \(seed))", file: file, line: line)
         }
     }
 
