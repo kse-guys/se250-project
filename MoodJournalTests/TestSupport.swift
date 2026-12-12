@@ -5,7 +5,7 @@ import XCTest
 /// Fixed dates and entries so tests never depend on "now".
 enum Fixtures {
     /// 2026-12-01 12:00:00 UTC plus a fraction of a second, to catch date-precision bugs.
-    static let referenceDate = Date(timeIntervalSince1970: 1_795_867_200.123_456)
+    static let referenceDate = Date(timeIntervalSince1970: 1_796_126_400.123_456)
 
     static func entry(
         id: UUID = UUID(),
