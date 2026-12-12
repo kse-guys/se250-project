@@ -29,6 +29,8 @@ final class CurrentWeatherProvider: CurrentWeatherProviding {
         self.timeout = timeout
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     func currentWeather() -> AnyPublisher<WeatherSnapshot?, Never> {
         let weather = self.weather
         return location.currentCoordinate()

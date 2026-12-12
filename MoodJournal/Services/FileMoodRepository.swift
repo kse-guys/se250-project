@@ -44,11 +44,7 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
         queue.async { self.load() }
     }
 
-    deinit {
-        #if DEBUG
-        print("deinit FileMoodRepository")
-        #endif
-    }
+    deinit { Lifecycle.logDeinit(self) }
 
     // MARK: - MoodRepository
 

@@ -7,6 +7,8 @@ final class PlaceholderViewController: UIViewController {
         self.title = title
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 

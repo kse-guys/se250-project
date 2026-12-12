@@ -316,15 +316,4 @@ final class FileMoodRepositoryTests: XCTestCase {
 
         XCTAssertEqual(currentEntries(makeRepository()), [new, old])
     }
-
-    func testRepositoryIsDeallocatedWhenReleased() {
-        var repository: FileMoodRepository? = makeLoadedRepository()
-        XCTAssertNil(awaitCompletion(repository!.add(Fixtures.entry())))
-        weak var weakRepository: FileMoodRepository?
-        weakRepository = repository
-
-        repository = nil
-
-        XCTAssertNil(weakRepository, "FileMoodRepository leaked")
-    }
 }

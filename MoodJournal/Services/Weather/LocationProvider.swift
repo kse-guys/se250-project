@@ -39,6 +39,8 @@ final class CoreLocationProvider: NSObject, LocationProviding {
         manager.delegate = self
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     func currentCoordinate() -> AnyPublisher<Coordinate, LocationError> {
         Future { [weak self] promise in
             guard let self else { return promise(.failure(.unavailable("Location provider was released"))) }

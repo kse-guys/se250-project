@@ -21,6 +21,8 @@ final class InMemoryMoodRepository: MoodRepository {
         }
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     var entriesPublisher: AnyPublisher<[MoodEntry], Never> {
         entriesSubject.compactMap { $0 }.eraseToAnyPublisher()
     }
