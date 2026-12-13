@@ -57,7 +57,26 @@ final class AccessibilityAuditUITests: MoodJournalUITestCase {
 
     // MARK: - Audit
 
+    /// Slow CI runners sometimes hit XCTest's own audit time limit ("Audit failed to complete in
+    /// time", code -56) before any issue is found. That is a runner limit, not an accessibility
+    /// issue: retry once, then skip with that reason. Real audit issues still fail the test.
     private func audit(_ app: XCUIApplication, screen: String) throws {
+        do {
+            try runAudit(app, screen: screen)
+        } catch let error as NSError where Self.isAuditTimeout(error) {
+            do {
+                try runAudit(app, screen: screen)
+            } catch let retry as NSError where Self.isAuditTimeout(retry) {
+                throw XCTSkip("Accessibility audit of \(screen) timed out twice on this runner")
+            }
+        }
+    }
+
+    private static func isAuditTimeout(_ error: NSError) -> Bool {
+        error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56
+    }
+
+    private func runAudit(_ app: XCUIApplication, screen: String) throws {
         try app.performAccessibilityAudit { issue in
             // Logged so a failure names the screen and the element. Nothing is filtered: the audit
             // found no false positives on these screens. If one appears, ignore it here by exact

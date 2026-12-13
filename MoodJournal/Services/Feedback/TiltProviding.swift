@@ -62,7 +62,10 @@ final class CoreMotionTiltProvider: TiltProviding {
 }
 
 /// Tilt source for UI tests and devices without motion: never emits.
-final class NoTiltProvider: TiltProviding {
+/// `nonisolated` on purpose: Xcode 26.3 (CI) crashes when releasing a MainActor class with no
+/// stored properties in tests ("pointer being freed was not allocated") — same toolchain bug and
+/// fix as `NoWeatherProvider` (team ADR 006). It has no state to protect.
+nonisolated final class NoTiltProvider: TiltProviding {
     var gravity: AnyPublisher<CGVector, Never> { Empty().eraseToAnyPublisher() }
     func start() {}
     func stop() {}
