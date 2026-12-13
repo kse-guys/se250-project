@@ -2,7 +2,7 @@ import Combine
 import UIKit
 
 /// The in-app appearance choice. `system` follows the device setting (the default).
-enum AppearanceMode: String, CaseIterable {
+nonisolated enum AppearanceMode: String, CaseIterable {
     case system, light, dark
 
     var title: String {
@@ -29,7 +29,10 @@ protocol AppearanceStore: AnyObject {
 }
 
 /// Keeps the choice in `UserDefaults`; a missing or unknown value reads as `.system`.
-final class UserDefaultsAppearanceStore: AppearanceStore {
+/// `nonisolated` on purpose: Xcode 26.3 (CI) crashes when releasing this MainActor class in tests
+/// ("pointer being freed was not allocated") — same toolchain bug and fix as `NoWeatherProvider`
+/// (team ADR 006). It is only used from the main thread.
+nonisolated final class UserDefaultsAppearanceStore: AppearanceStore {
     private let defaults: UserDefaults
     private let key: String
     private let subject = PassthroughSubject<AppearanceMode, Never>()
