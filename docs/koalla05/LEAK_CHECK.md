@@ -65,10 +65,11 @@ Product ▸ Profile ▸ Leaks, then repeat the flows. The goal is a green track 
 
 ## Results
 
-| Flow | Owner | deinit test | VC deinit logged | VM deinit logged | Memory Graph | Notes |
+| Flow | Owner | deinit test | VC deinit logged | VM deinit logged | heap / leaks (CLI) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Log a mood (tab root) | Member 2 | ☐ VM | n/a (tab root) | n/a (tab root) | ☐ 1 instance | |
-| Edit an entry (pushed/presented) | Member 2 | ☐ VM ☐ VC | ☐ | ☐ | ☐ 0 after close | |
+| Log a mood (tab root: Today) | Member 2 | ✅ `TodayViewModelTests`, `TodayViewControllerTests`, `JarViewTests` (VM, VC, container) | n/a (tab root) | n/a (tab root) | ✅ 1 `TodayViewController`, 1 `TodayViewModel` (`heap`) | Checked with `leaks` + `heap` on the app, see below |
+| Entry form: new and edit (presented) | Member 2 | ✅ `EntryFormViewControllerTests.testFormIsDeallocatedAfterDismissal`, `testFactoryFormIsDeallocated` (VC, VM, and the form's `view`), `LogMoodViewModelTests` | ✅ by test | ✅ by test | ✅ 0 `EntryFormViewController`, 0 `LogMoodViewModel` after 5 open/close and 3 saves | Haptics generators are tied to the form's view; a weak reference to the view becomes nil after the navigation controller is released, so there is no cycle |
+| Mood & Weather (pushed from Insights) | Member 2 | ✅ `MoodWeatherViewModelTests`, `MoodWeatherViewControllerTests`, `WeatherComponentsTests` | ✅ by test | ✅ by test | ✅ 0 `MoodWeatherViewController`, 0 `MoodWeatherViewModel` after 3 push/pop | |
 | History list, search, filter (tab root) | Member 3 | ☐ VM | n/a | n/a | ☐ 1 instance | |
 | Delete an entry (swipe) | Member 3 | — | — | — | ☐ no leftover cells | |
 | Insights (tab root) | Member 4 | ☐ VM | n/a | n/a | ☐ 1 instance | |
@@ -77,3 +78,25 @@ Product ▸ Profile ▸ Leaks, then repeat the flows. The goal is a green track 
 | Placeholder screens | Member 1 | ✅ VC | — | — | — | delete once real screens exist |
 
 Done when every box is ticked and the screenshot is saved.
+
+### Member 2 run (2026-12-13, no Memory Graph GUI)
+
+The Memory Graph needs Xcode's GUI, so the same evidence was collected from the command line on the iPhone 17 Pro simulator, with a Debug build launched with `-resetData -disableWeather`.
+
+Scripted UI flow (a temporary XCUITest, not kept): open the form from Today and cancel it 5 times, log 3 moods (open, tap Save), then open Insights ▸ Mood & Weather and go back 3 times, and return to Today. Then, on the app's process (`pgrep -f "MoodJournal.app/MoodJournal"`). Main evidence first:
+
+```
+$ heap <pid>      # filtered to our screens
+1  TodayViewController          1  TodayViewModel          1  JarView
+1  MoodPickerView               1  UIKitHaptics            1  InsightsPlaceholderViewController
+(no EntryFormViewController, LogMoodViewModel, MoodWeatherViewController or MoodWeatherViewModel instance)
+
+$ leaks <pid>      # supporting only, see the caveat
+Process <pid>: 119836 nodes malloced for 15935 KB
+Process <pid>: 0 leaks for 0 total leaked bytes.
+```
+
+Notes:
+- `leaks` prints "Process is not debuggable ... restricted" for simulator apps on this Mac, so the "0 leaks" result could not be confirmed as a full scan. The main evidence is the `heap` instance counts above plus the `assertDeallocated` tests.
+- The one `UIKitHaptics` and the one `MoodPickerView` belong to the tab-root Today screen and its picker (the haptics object is created once in `SceneDelegate`).
+- Member 1 still runs the Memory Graph screenshot for the slides (`docs/koalla05/evidence/memory-graph.png`).
