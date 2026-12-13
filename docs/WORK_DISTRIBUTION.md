@@ -1,0 +1,62 @@
+# Work distribution and status
+
+The single place where the team records who owns what and what is done. It is the source for the work distribution report the course requires, because each grade is proportional to the contribution.
+
+**How to update it:** when your PR is merged into `dev`, move your row to ✅ and add the PR link in the same PR. Keep one row per piece of work. Plans, decisions and session logs stay in your own `docs/<name>/` folder.
+
+Last updated: 2026-12-13 · Based on the git roadmap (`docs/Mood Journal roadmap.md`) and the agreements made in the team chat on 2026-12-13.
+
+## How we keep contributions equal
+
+Each member owns:
+- **one main vertical slice**: a screen or layer, its view model, its unit tests and its UI tests;
+- **one cross-cutting job** for the whole app;
+- **one stretch or polish item**;
+- **2–3 slides** about their own part: what they built, one technical decision, and its tests.
+
+Every member reviews at least one other member's PR, and merges their own PR after one review (git roadmap).
+
+## Proposed contribution plan
+
+This plan still needs the team to confirm it in the chat.
+
+| | Main slice | Cross-cutting job | Stretch / polish | Presentation |
+| --- | --- | --- | --- | --- |
+| **Alla** (Member 1) | Data layer: model, JSON repository on a background queue, Combine, launch flags, weather fetch ✅ | App-wide leak check (Memory Graph + `assertDeallocated` per screen); persistence UI tests (an entry survives a relaunch, delete stays deleted) | Presentation demo data with weather and a full "today" ([request](olesia/requests/2026-12-13-presentation-demo-data.md)); winter jar theme | Her 2–3 slides; **work distribution report** |
+| **Olesia** (Member 2) | Log tab: mood jar with physics, entry form for new and edited entries, 9 animations, shared `MoodBallView` and mood colours | Dark Mode / Dynamic Type / VoiceOver pass; tab placeholders so every tab is navigable | **Mood & Weather** screen (opens from Insights); Settings design handed to Lena | Her 2–3 slides; scripted backup demo video |
+| **Vika** (Member 3) | History tab: entries by week (diffable data source), swipe to delete, search with debounce, tag filter, edit through `makeEntryForm` | Bug bash on a real iPhone across all tabs; History UI tests | Optional: a mood calendar view in History (idea from the Pinterest reference) | Her 2–3 slides |
+| **Lena** (Member 4) | Insights tab: `InsightsCalculator` (7/30-day averages, best and worst tags, streak) and a custom-drawn chart; keep the "Mood & Weather" card ([request](olesia/requests/2026-12-13-insights-weather-entry.md)) | App shell: replace the placeholders with real screens, `AppDependencies` | Settings tab and daily reminder ([handover](olesia/requests/2026-12-13-settings-handover.md), design ready) | Her 2–3 slides; merges the deck; **README** |
+
+**Balance check:**
+- Alla's main slice is already merged, so her remaining work is the cross-cutting and demo items.
+- Lena has the most open items: Insights, the shell and Settings. If that is too much, Settings or the README can move to Alla, since Alla's data layer is done.
+- The team decides this in the chat.
+
+## Work items
+
+Status: ✅ merged · 🟡 in progress · ⬜ not started
+
+| # | Work | Owner | Status | PR | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Model (`MoodEntry`, `MoodLevel`, `MoodTag`, `WeatherSnapshot`) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
+| 2 | `MoodRepository` + JSON file store (background serial queue, Combine) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | ADRs in `docs/koalla05/adr` |
+| 3 | Demo data and launch flags (`-seedDemoData`, `-resetData`, `-disableWeather`) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
+| 4 | Weather fetch (location + Open-Meteo) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
+| 5 | Leak-check tools, CI, UI test base class | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
+| 6 | Presentation demo data (weather on every entry, 5 entries today) | Alla | ⬜ | | [Request](olesia/requests/2026-12-13-presentation-demo-data.md). The mood-by-weather calculation itself is in #11 |
+| 7 | Winter theme for the jar (`MoodContainerView`) | Alla | ⬜ | | Depends on #8 |
+| 8 | Log tab: mood jar, mood picker, entry form (new + edit), animations | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Design: `docs/olesia/specs/2026-12-13-log-screen-design.md`, ADRs 001–009 |
+| 9 | Mood colours and `MoodBallView`, shared with History and Insights | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Part of #8 |
+| 10 | Settings tab: daily reminder, jar theme picker, load demo data, delete all data | Lena | ⬜ | | [Handover](olesia/requests/2026-12-13-settings-handover.md): design, ADRs 010–013, plan |
+| 11 | Mood & Weather screen (stretch), opened from Insights | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Design: `docs/olesia/specs/2026-12-13-mood-weather-design.md`, ADRs 014–016 |
+| 12 | Tab placeholders (History, Insights with the Mood & Weather card, Settings) | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Members replace their own placeholder |
+| 13 | Dark Mode / Dynamic Type / VoiceOver pass | Olesia | ⬜ | | Log, entry form and the Mood & Weather empty state audited (`performAccessibilityAudit`); Mood & Weather with data and other screens after merge |
+| 14 | History tab (by week, delete, search, tag filter, edit via `makeEntryForm`) | Vika | ⬜ | | |
+| 15 | History UI tests; bug bash on a real iPhone | Vika | ⬜ | | |
+| 16 | Insights tab (`InsightsCalculator`, chart, streak, Mood & Weather card) | Lena | ⬜ | | |
+| 17 | App shell (`AppDependencies`, replace placeholders) | Lena | ⬜ | | Olesia already wired the Log tab and the placeholders (ADRs 009, 014) |
+| 18 | App-wide leak check, persistence UI tests | Alla | ⬜ | | |
+| 19 | Slides: 2–3 per member; deck merge | Everyone / Lena | ⬜ | | |
+| 20 | README | Lena | ⬜ | | |
+| 21 | Work distribution report | Alla | ⬜ | | Built from this file and the PR list |
+| 22 | Scripted backup demo video | Olesia | ⬜ | | After all screens are merged |
