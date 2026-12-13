@@ -221,7 +221,12 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     private static func write(_ entries: [MoodEntry], to directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(StoredEntries(entries: entries))
-        // Mood notes are private: encrypted while the device is locked.
-        try data.write(to: directory.appending(path: fileName), options: [.atomic, .completeFileProtection])
+        // Encrypted until the first unlock after a reboot (Apple's default for app data).
+        // Not `.completeFileProtection`: that also locks the file whenever the screen is
+        // locked, so a save just before locking, or a later background action, would fail.
+        try data.write(
+            to: directory.appending(path: fileName),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
     }
 }

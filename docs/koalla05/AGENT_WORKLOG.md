@@ -387,6 +387,34 @@ Agent: Claude Code (Claude Opus 5.5) running in the VS Code extension.
 
 ---
 
+## Session 10 — 2026-12-13 — Fixing the PR #1 review comments
+
+**Goal:** answer the two review comments from Olesia on PR #1 (the PR was already approved).
+**Prompt (summary):** "Look at the comments on my PR and let's fix them if they are valid."
+
+### Who did what
+
+| Human (Alla) | Agent (Claude Code) |
+| --- | --- |
+| Asked to check the review comments and fix the valid ones | Read both comments and the code; found both valid |
+| Chose to switch the file protection level (comment 1) | Switched to `.completeFileProtectionUntilFirstUserAuthentication`, explained why in the code and ADR 002 |
+| Chose the reviewer's `emitsImmediately` flag for the mock (comment 2) | Added `emitsImmediately: Bool = true` and `finishLoading()` to `MockMoodRepository`, 2 tests, updated ADR 004 |
+
+**Comment 1, file protection (valid).** `.completeFileProtection` locks the file whenever the screen is locked. A save just before locking, or a background action later (reminder), would fail with `.writeFailed`. The agent also pointed out that a read at a background launch would fail and make the repository refuse all writes until the next launch. Now the file is encrypted until the first unlock after a reboot, Apple's default for app data.
+
+**Comment 2, mock loading state (valid).** The mock published entries in `init`, while `FileMoodRepository` publishes nothing until the file is read. With `emitsImmediately: false` the mock now behaves like the real repository: both publishers stay silent until `finishLoading()`, which sends the load outcome and then the entries, in the real repository's order.
+
+**Added by the agent without asking, for review:**
+
+- `finishLoading()` does nothing the second time.
+- With `echoesWrites = true`, a write made while the mock is still loading first finishes loading, because the real repository runs writes only after its file is read.
+
+### Verification
+
+- Unit tests (iPhone 17 simulator): **99 executed, 0 unexpected failures** (1 expected failure, the leak-check self-test).
+
+---
+
 <!-- Template for the next sessions:
 
 ## Session N — YYYY-MM-DD — <topic>

@@ -16,7 +16,10 @@ Entries must survive app restarts. Nothing leaves the device: no accounts, no ba
 - Contents: an envelope `{ "schemaVersion": 1, "entries": [MoodEntry] }`, encoded with `JSONEncoder` using the **default** date strategy (`.deferredToDate`, a `Double`).
   - We do not use `.iso8601`: it drops fractions of a second, so an entry would not equal itself after saving and reloading, and every round-trip and `XCTAssertEqual` test would fail.
   - The file is less readable by a person, but nobody reads it.
-- Every change rewrites the whole file with `Data.write(to:options: [.atomic, .completeFileProtection])`. The system writes to a temp file and renames it, so a crash mid-write never leaves half a file. Mood notes are private, so the file is encrypted while the device is locked (added after the code review, session 9).
+- Every change rewrites the whole file with `Data.write(to:options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])`. The system writes to a temp file and renames it, so a crash mid-write never leaves half a file.
+- **File protection.** Mood notes are private, so the file is encrypted until the first unlock after a reboot. This is Apple's default for app data (session 10, after the PR review).
+  - We first used `.completeFileProtection` (session 9). It also locks the file every time the screen locks. A save made just before the user locks the phone, or a future background action (for example from the reminder notification), would fail with `.writeFailed`. A read at a background launch would fail too, and the repository would then refuse every write until the next launch.
+  - The extra privacy (the file is also locked between unlocks) is not worth those failures for a journal that is only on the device.
 - Before the first write, the folder is created with `createDirectory(withIntermediateDirectories: true)`; `Data.write` fails if the folder is missing.
 - The repository's initialiser takes the folder URL. Tests pass a fresh temporary folder that does not exist yet, which also tests folder creation.
 

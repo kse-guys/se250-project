@@ -62,7 +62,7 @@ nonisolated enum RepositoryError: Error, Equatable {
 | Type | Lives in | Used for | Delivery |
 | --- | --- | --- | --- |
 | `InMemoryMoodRepository` | App target | Screens before the file repository is ready (the roadmap's kickoff "mock" is this type) | Same as the file version: `DispatchQueue.main.async`, list first, then success |
-| `MockMoodRepository` | Unit test target | View model tests: records calls, returns `Fail(error:)` or `Just(())` as configured. Set `echoesWrites = true` when the view model reacts to the list changing | Synchronous, so tests stay short |
+| `MockMoodRepository` | Unit test target | View model tests: records calls, returns `Fail(error:)` or `Just(())` as configured. Set `echoesWrites = true` when the view model reacts to the list changing. Pass `emitsImmediately: false` to test the "still loading" state: nothing is published until `finishLoading()` | Synchronous, so tests stay short |
 
 `InMemoryMoodRepository` deliberately copies the file repository's timing. If it updated instantly, screens built against it all morning could break at integration.
 

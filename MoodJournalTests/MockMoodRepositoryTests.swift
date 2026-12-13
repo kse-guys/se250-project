@@ -65,4 +65,37 @@ final class MockMoodRepositoryTests: XCTestCase {
         XCTAssertEqual(received, [[], [entry]])
         cancellable.cancel()
     }
+
+    func testPublishesNothingUntilLoadingFinishesWhenAsked() {
+        let entry = Fixtures.entry()
+        let mock = MockMoodRepository(entries: [entry], emitsImmediately: false)
+        var events: [String] = []
+        let outcomes = mock.loadOutcomePublisher.sink { events.append("outcome \($0)") }
+        let lists = mock.entriesPublisher.sink { events.append("entries \($0.count)") }
+
+        XCTAssertEqual(events, [])
+
+        mock.finishLoading()
+        mock.finishLoading()
+
+        XCTAssertEqual(events, ["outcome \(LoadOutcome.loaded(count: 1))", "entries 1"])
+        outcomes.cancel()
+        lists.cancel()
+    }
+
+    func testEchoedWriteWhileLoadingFinishesLoadingFirst() {
+        let existing = Fixtures.entry(mood: .bad)
+        let mock = MockMoodRepository(entries: [existing], emitsImmediately: false)
+        mock.echoesWrites = true
+        let added = Fixtures.entry(mood: .good)
+        var received: [[MoodEntry]] = []
+        let cancellable = mock.entriesPublisher.sink { received.append($0) }
+
+        XCTAssertNil(awaitCompletion(mock.add(added)))
+
+        XCTAssertEqual(received.count, 2)
+        XCTAssertEqual(received.first, [existing])
+        XCTAssertEqual(Set(received.last?.map(\.id) ?? []), [existing.id, added.id])
+        cancellable.cancel()
+    }
 }

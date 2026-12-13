@@ -7,10 +7,15 @@ import Foundation
 ///
 /// Members 2–4: push data with `send(_:)`, make an action fail with
 /// `nextResult = .failure(.writeFailed("disk full"))`, and check `added` / `updated` / `deletedIDs`.
+/// To test the "still loading" state, create it with `emitsImmediately: false`: like the real
+/// repository before its file is read, it publishes nothing until you call `finishLoading()`.
 @MainActor
 final class MockMoodRepository: MoodRepository {
-    private let entriesSubject: CurrentValueSubject<[MoodEntry], Never>
-    private let loadOutcomeSubject: CurrentValueSubject<LoadOutcome, Never>
+    // `nil` means "still loading" and is filtered out, as in `FileMoodRepository`.
+    private let entriesSubject = CurrentValueSubject<[MoodEntry]?, Never>(nil)
+    private let loadOutcomeSubject = CurrentValueSubject<LoadOutcome?, Never>(nil)
+    private let initialEntries: [MoodEntry]
+    private let initialLoadOutcome: LoadOutcome
 
     var nextResult: Result<Void, RepositoryError> = .success(())
 
@@ -23,13 +28,29 @@ final class MockMoodRepository: MoodRepository {
     private(set) var deletedIDs: [MoodEntry.ID] = []
     private(set) var deleteAllCount = 0
 
-    init(entries: [MoodEntry] = [], loadOutcome: LoadOutcome? = nil) {
-        entriesSubject = CurrentValueSubject(entries)
-        loadOutcomeSubject = CurrentValueSubject(loadOutcome ?? .loaded(count: entries.count))
+    /// - Parameter emitsImmediately: `true` (default) publishes `entries` and `loadOutcome`
+    ///   right away. `false` publishes nothing until `finishLoading()` is called.
+    init(entries: [MoodEntry] = [], loadOutcome: LoadOutcome? = nil, emitsImmediately: Bool = true) {
+        initialEntries = entries
+        initialLoadOutcome = loadOutcome ?? .loaded(count: entries.count)
+        if emitsImmediately { finishLoading() }
     }
 
-    var entriesPublisher: AnyPublisher<[MoodEntry], Never> { entriesSubject.eraseToAnyPublisher() }
-    var loadOutcomePublisher: AnyPublisher<LoadOutcome, Never> { loadOutcomeSubject.eraseToAnyPublisher() }
+    var entriesPublisher: AnyPublisher<[MoodEntry], Never> {
+        entriesSubject.compactMap { $0 }.eraseToAnyPublisher()
+    }
+
+    var loadOutcomePublisher: AnyPublisher<LoadOutcome, Never> {
+        loadOutcomeSubject.compactMap { $0 }.eraseToAnyPublisher()
+    }
+
+    /// Ends the loading state: publishes the load outcome, then the entries given to `init`,
+    /// in the same order as `FileMoodRepository`. Does nothing if loading already finished.
+    func finishLoading() {
+        guard loadOutcomeSubject.value == nil else { return }
+        loadOutcomeSubject.send(initialLoadOutcome)
+        entriesSubject.send(initialEntries)
+    }
 
     /// Replaces the published list, as if another screen had changed the data.
     func send(_ entries: [MoodEntry]) {
@@ -62,7 +83,9 @@ final class MockMoodRepository: MoodRepository {
 
     private func respond(echo change: (inout [MoodEntry]) -> Void) -> AnyPublisher<Void, RepositoryError> {
         if echoesWrites, case .success = nextResult {
-            var entries = entriesSubject.value
+            // The real repository runs a write only after its file is read.
+            finishLoading()
+            var entries = entriesSubject.value ?? []
             change(&entries)
             entriesSubject.send(entries.sortedNewestFirst())
         }
