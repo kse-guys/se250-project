@@ -25,7 +25,7 @@ If Lena has too much open work, Settings or the README can move to Alla, whose d
   - [Mood & Weather card on Insights](docs/olesia/requests/2026-12-13-insights-weather-entry.md)
   - [Presentation demo data](docs/olesia/requests/2026-12-13-presentation-demo-data.md)
 - **Data contract:** `MoodRepository` ([ADR 004](docs/koalla05/adr/004_repository_api.md)). Read through `entriesPublisher`; write with `add`, `update`, `delete`, `deleteAll`. Use `MockMoodRepository` in view model tests.
-- **Placeholders:** History, Insights and Settings start as placeholder screens, so every tab already opens. Replace yours with the real screen and keep the contracts in the requests above: History gets `makeEntryForm`, Insights keeps the Mood & Weather card.
+- **Placeholders:** History, Insights and Settings start as placeholder screens, so every tab already opens. Replace yours with the real screen and keep the contracts in the requests above: History gets `makeEntryForm` (`(EntryFormMode, @escaping () -> Void) -> UIViewController`, passed into `SceneDelegate.makeTabBarController`), Insights keeps the Mood & Weather card.
 - **Decisions** are recorded as ADRs in your own folder: `docs/<name>/adr/`.
 
 ## Run

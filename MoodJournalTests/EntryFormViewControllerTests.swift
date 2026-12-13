@@ -298,13 +298,24 @@ final class EntryFormViewControllerTests: XCTestCase {
     func testFactoryBuildsNavigationControllerWithForm() throws {
         let factory = EntryForm.makeFactory(repository: repository, weatherProvider: weather, motion: motion)
 
-        let navigation = try XCTUnwrap(factory(.new(.good)) as? UINavigationController)
+        let navigation = try XCTUnwrap(factory(.new(.good), {}) as? UINavigationController)
 
         let form = try XCTUnwrap(navigation.viewControllers.first as? EntryFormViewController)
         XCTAssertEqual(navigation.modalPresentationStyle, .pageSheet)
         XCTAssertEqual(navigation.sheetPresentationController?.detents.map(\.identifier), [.large])
         XCTAssertEqual(navigation.sheetPresentationController?.prefersGrabberVisible, true)
         XCTAssertTrue(navigation.presentationController?.delegate === form)
+    }
+
+    func testFactoryWiresDismissCallbackIntoForm() throws {
+        var dismissals = 0
+        let factory = EntryForm.makeFactory(repository: repository, weatherProvider: weather, motion: motion)
+        let navigation = try XCTUnwrap(factory(.new(.good), { dismissals += 1 }) as? UINavigationController)
+        let form = try XCTUnwrap(navigation.viewControllers.first as? EntryFormViewController)
+
+        form.presentationControllerDidDismiss(try XCTUnwrap(navigation.presentationController))
+
+        XCTAssertEqual(dismissals, 1, "the caller's callback runs when the form is dismissed")
     }
 
     func testFormIsDeallocatedAfterDismissal() {
@@ -333,7 +344,7 @@ final class EntryFormViewControllerTests: XCTestCase {
         let repository = repository!, weather = weather!, motion = motion!
         weak var weakView: UIView?
         assertDeallocated({
-            EntryForm.makeFactory(repository: repository, weatherProvider: weather, motion: motion)(.new(nil))
+            EntryForm.makeFactory(repository: repository, weatherProvider: weather, motion: motion)(.new(nil), {})
         }, after: { navigation in
             navigation.loadViewIfNeeded()
             let form = (navigation as? UINavigationController)?.viewControllers.first

@@ -97,6 +97,7 @@ Agent: Claude Code (Claude Opus 5.5) in the VS Code extension.
    - Accessibility: `performAccessibilityAudit` UI tests on Log, the form and the Mood & Weather empty state found zero issues. The Mood & Weather screen with data is not audited, because the demo data has no weather.
 6. **Screenshots.** Light, dark, large text and form for Log, and light and dark for Mood & Weather, are in [`screenshots/`](screenshots/).
 7. **Documentation.** ADR 009 now has the real `makeTabBarController` signature and four tabs. The plan is ticked except the commit steps. [`COMMITS.md`](COMMITS.md) has the suggested commit sequence, the PR text and the messages I must send first.
+8. **PR #2 review fixes.** I went through the review with the agent and asked for every finding to be fixed with a failing test first: Mood & Weather now shows an error after a failed read instead of the empty state; the entry form factory takes the dismiss callback, so Today no longer casts what it builds; `SceneDelegate` passes the factory to the tab bar instead of storing it, and the motion manager comment now says honestly that it is one per scene (a shared one would let one iPad window stop tilt for another); Today shows a one-time notice after a corrupt journal is recovered; the jar's 320 pt minimum width is no longer required, so iPad Slide Over does not break the layout; and I restored the Memory Graph column in Alla's leak table.
 
 ### How it was checked
 

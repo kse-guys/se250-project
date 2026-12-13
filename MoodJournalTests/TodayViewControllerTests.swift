@@ -36,7 +36,10 @@ final class TodayViewControllerTests: XCTestCase {
     private var requestedModes: [EntryFormMode]!
     /// What the fake factory returns. A plain controller by default.
     private var makeForm: ((EntryFormMode) -> UIViewController)!
+    /// The dismiss callback Today passed to the factory last time.
+    private var formOnDismiss: (() -> Void)?
     private var window: UIWindow?
+    private var viewModel: TodayViewModel!
     private var sut: TodayViewController!
 
     override func setUpWithError() throws {
@@ -52,6 +55,7 @@ final class TodayViewControllerTests: XCTestCase {
         window?.isHidden = true
         window = nil
         sut = nil
+        viewModel = nil
         repository = nil
         container = nil
         motion = nil
@@ -59,14 +63,15 @@ final class TodayViewControllerTests: XCTestCase {
         appearance = nil
         requestedModes = nil
         makeForm = nil
+        formOnDismiss = nil
     }
 
-    private func makeSUT(entries: [MoodEntry] = [], emitsImmediately: Bool = true,
+    private func makeSUT(entries: [MoodEntry] = [], loadOutcome: LoadOutcome? = nil, emitsImmediately: Bool = true,
                          jar: (any MoodContainerView)? = nil) throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
-        repository = MockMoodRepository(entries: entries, emitsImmediately: emitsImmediately)
-        let viewModel = TodayViewModel(
+        repository = MockMoodRepository(entries: entries, loadOutcome: loadOutcome, emitsImmediately: emitsImmediately)
+        viewModel = TodayViewModel(
             repository: repository,
             calendar: utc,
             now: { Fixtures.referenceDate },
@@ -75,8 +80,9 @@ final class TodayViewControllerTests: XCTestCase {
         sut = TodayViewController(
             viewModel: viewModel,
             container: jar ?? container,
-            makeEntryForm: { [weak self] mode in
+            makeEntryForm: { [weak self] mode, onDismiss in
                 self?.requestedModes.append(mode)
+                self?.formOnDismiss = onDismiss
                 return self?.makeForm(mode) ?? UIViewController()
             },
             haptics: SpyHaptics(),
@@ -178,13 +184,7 @@ final class TodayViewControllerTests: XCTestCase {
     }
 
     func testJarHiddenWhileFormIsPresented() throws {
-        var form: EntryFormViewController?
-        makeForm = { [unowned self] mode in
-            let viewModel = LogMoodViewModel(mode: mode, repository: repository, weatherProvider: FakeWeatherProvider())
-            let controller = EntryFormViewController(viewModel: viewModel, motion: motion)
-            form = controller
-            return UINavigationController(rootViewController: controller)
-        }
+        // A plain controller: Today must not depend on what the factory builds.
         try makeSUT()
         try showSUT()
         container.reset()
@@ -195,7 +195,7 @@ final class TodayViewControllerTests: XCTestCase {
 
         XCTAssertTrue(container.applied.isEmpty, "the drop must not play behind the sheet")
 
-        let onDismiss = try XCTUnwrap(form?.onDismiss, "Today sets the form's onDismiss")
+        let onDismiss = try XCTUnwrap(formOnDismiss, "Today passes a dismiss callback to the factory")
         onDismiss()
 
         XCTAssertEqual(container.applied.map(\.inserted), [[JarBall(id: saved.id, mood: .great)]])
@@ -249,13 +249,6 @@ final class TodayViewControllerTests: XCTestCase {
     }
 
     func testTiltPausesWhileTheFormCoversToday() throws {
-        var form: EntryFormViewController?
-        makeForm = { [unowned self] mode in
-            let viewModel = LogMoodViewModel(mode: mode, repository: repository, weatherProvider: FakeWeatherProvider())
-            let controller = EntryFormViewController(viewModel: viewModel, motion: motion)
-            form = controller
-            return UINavigationController(rootViewController: controller)
-        }
         try makeSUT()
         try showSUT()
         XCTAssertTrue(tilt.isRunning)
@@ -263,7 +256,7 @@ final class TodayViewControllerTests: XCTestCase {
         try element("today.mood.4", as: UIButton.self).sendActions(for: .touchUpInside)
 
         XCTAssertFalse(tilt.isRunning, "the jar is hidden under the sheet, so tilt must not run")
-        let onDismiss = try XCTUnwrap(form?.onDismiss, "Today sets the form's onDismiss")
+        let onDismiss = try XCTUnwrap(formOnDismiss, "Today passes a dismiss callback to the factory")
         waitUntil { sut.presentedViewController?.isBeingPresented == false }
         sut.dismiss(animated: false)
         waitUntil { sut.presentedViewController == nil }
@@ -345,6 +338,78 @@ final class TodayViewControllerTests: XCTestCase {
         XCTAssertEqual(jar.accessibilityLabel, "Today, 1 entry: Great")
     }
 
+    // MARK: - Narrow windows
+
+    func testJarFitsA320PointWideWindowLikeSlideOver() throws {
+        // iPad Slide Over is 320 pt wide; the jar must shrink instead of breaking a required constraint.
+        let jar = JarView()
+        try makeSUT(jar: jar)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        window.rootViewController = UINavigationController(rootViewController: sut)
+        window.makeKeyAndVisible()
+        self.window = window
+        sut.view.layoutIfNeeded()
+
+        let minimumWidth = jar.constraints.first { $0.firstAttribute == .width && $0.relation == .greaterThanOrEqual }
+            ?? sut.view.allConstraints.first {
+                $0.firstItem === jar && $0.firstAttribute == .width && $0.relation == .greaterThanOrEqual
+            }
+        XCTAssertNotEqual(minimumWidth?.priority, .required, "a required 320 pt minimum cannot fit inside the margins")
+        XCTAssertFalse(sut.view.hasAmbiguousLayout)
+        XCTAssertFalse(jar.hasAmbiguousLayout)
+        XCTAssertGreaterThan(jar.bounds.width, 0)
+        XCTAssertLessThanOrEqual(jar.convert(jar.bounds, to: sut.view).maxX, sut.view.bounds.width - Theme.spacing + 0.5)
+    }
+
+    // MARK: - Recovery notice
+
+    private static let recovered = LoadOutcome.recoveredFromCorruptFile(backup: URL(fileURLWithPath: "/tmp/backup.json"))
+
+    func testRecoveredJournalShowsNoticeAlert() throws {
+        try makeSUT(loadOutcome: Self.recovered)
+        try showSUT()
+
+        waitUntil { sut.presentedViewController is UIAlertController }
+        let alert = try XCTUnwrap(sut.presentedViewController as? UIAlertController)
+        XCTAssertEqual(alert.preferredStyle, .alert)
+        XCTAssertEqual(alert.message, "Your journal couldn't be read, so it was moved to a backup and a new one was started.")
+        XCTAssertEqual(alert.actions.map(\.title), ["OK"])
+    }
+
+    func testAcknowledgingNoticeDismissesItInViewModel() throws {
+        try makeSUT(loadOutcome: Self.recovered)
+        try showSUT()
+        waitUntil { sut.presentedViewController is UIAlertController }
+
+        sut.acknowledgeNotice()
+
+        XCTAssertNil(viewModel.state.notice)
+    }
+
+    func testNoticeIsShownOnlyOnce() throws {
+        try makeSUT(loadOutcome: Self.recovered)
+        try showSUT()
+        waitUntil { sut.presentedViewController is UIAlertController }
+        sut.acknowledgeNotice()
+        sut.dismiss(animated: false)
+        waitUntil { sut.presentedViewController == nil }
+
+        repository.send([Fixtures.entry(mood: .good)])
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertNil(sut.presentedViewController, "the notice must not come back")
+    }
+
+    func testNoNoticeAfterNormalLoad() throws {
+        try makeSUT()
+        try showSUT()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertNil(sut.presentedViewController)
+    }
+
     // MARK: - Appearance menu
 
     private func appearanceActions() throws -> [UIAction] {
@@ -405,7 +470,7 @@ final class TodayViewControllerTests: XCTestCase {
             TodayViewController(
                 viewModel: TodayViewModel(repository: repository, dayChanges: Empty().eraseToAnyPublisher()),
                 container: SpyContainer(),
-                makeEntryForm: { _ in UIViewController() },
+                makeEntryForm: { _, _ in UIViewController() },
                 haptics: SpyHaptics(),
                 motion: FixedMotionPreferences(reduceMotion: false),
                 tilt: FakeTiltProvider(),
@@ -421,5 +486,12 @@ final class TodayViewControllerTests: XCTestCase {
 private extension MoodEntry {
     func with(date: Date) -> MoodEntry {
         MoodEntry(id: id, date: date, mood: mood, tags: tags, note: note)
+    }
+}
+
+private extension UIView {
+    /// Constraints installed on this view and all its descendants.
+    var allConstraints: [NSLayoutConstraint] {
+        constraints + subviews.flatMap(\.allConstraints)
     }
 }

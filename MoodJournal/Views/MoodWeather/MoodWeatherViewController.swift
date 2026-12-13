@@ -18,6 +18,7 @@ final class MoodWeatherViewController: UIViewController {
     let chartView = TemperatureChartView()
     let headlineLabel = UILabel()
     let emptyLabel = UILabel()
+    let errorLabel = UILabel()
     let loadingIndicator = UIActivityIndicatorView(style: .large)
     private let chartCard = UIView()
     static let minimumPagerHeight: CGFloat = 320
@@ -90,10 +91,13 @@ final class MoodWeatherViewController: UIViewController {
     // MARK: - State
 
     private func render(_ state: MoodWeatherState) {
-        let showsPages = !state.isLoading && !state.isEmpty
+        let hasError = state.errorMessage != nil
+        let showsPages = !state.isLoading && !state.isEmpty && !hasError
         loadingIndicator.isHidden = !state.isLoading
         if state.isLoading { loadingIndicator.startAnimating() } else { loadingIndicator.stopAnimating() }
-        emptyLabel.isHidden = state.isLoading || !state.isEmpty
+        emptyLabel.isHidden = state.isLoading || !state.isEmpty || hasError
+        errorLabel.isHidden = state.isLoading || !hasError
+        errorLabel.text = state.errorMessage
         collectionView.isHidden = !showsPages
         selectorView.isHidden = !showsPages
         chartCard.isHidden = !showsPages
@@ -209,13 +213,20 @@ final class MoodWeatherViewController: UIViewController {
         emptyLabel.numberOfLines = 0
         emptyLabel.textAlignment = .center
         emptyLabel.accessibilityIdentifier = "moodWeather.empty"
+        errorLabel.font = .preferredFont(forTextStyle: .body)
+        errorLabel.adjustsFontForContentSizeCategory = true
+        errorLabel.textColor = .secondaryLabel
+        errorLabel.numberOfLines = 0
+        errorLabel.textAlignment = .center
+        errorLabel.isHidden = true
+        errorLabel.accessibilityIdentifier = "moodWeather.error"
         loadingIndicator.hidesWhenStopped = true
         loadingIndicator.accessibilityIdentifier = "moodWeather.loading"
 
         let scrollView = UIScrollView()
         let content = UIView()
         scrollView.alwaysBounceVertical = false
-        for item in [scrollView, emptyLabel, loadingIndicator] {
+        for item in [scrollView, emptyLabel, errorLabel, loadingIndicator] {
             item.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(item)
         }
@@ -271,6 +282,9 @@ final class MoodWeatherViewController: UIViewController {
             emptyLabel.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
             emptyLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 32),
             emptyLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -32),
+            errorLabel.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
+            errorLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 32),
+            errorLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -32),
             loadingIndicator.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
             loadingIndicator.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
         ])

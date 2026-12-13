@@ -7,9 +7,8 @@ import UIKit
 /// Member 2 wires the Log tab here (ADR 009).
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    /// Opens the entry form for a mode. Kept for History, which edits entries the same way (ADR 009).
-    private(set) var makeEntryForm: EntryFormFactory?
-    /// One motion manager for the app (Apple recommends a single instance).
+    /// One CMMotionManager per scene (Apple recommends one per app; iPhone runs a single scene, and a
+    /// shared manager would let one iPad window stop tilt for another).
     private let motionManager = CMMotionManager()
     /// One appearance choice for the app; the window follows it (System by default).
     private let appearanceStore = UserDefaultsAppearanceStore()
@@ -33,7 +32,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             motion: motion
         )
         let makeMoodWeather = MoodWeather.makeFactory(repository: services.repository, motion: motion)
-        self.makeEntryForm = makeEntryForm
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = Self.makeTabBarController(
@@ -74,6 +72,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 root = makeToday(services: services, makeEntryForm: makeEntryForm,
                                  motion: motion, motionManager: motionManager, haptics: haptics,
                                  appearanceStore: appearanceStore)
+            } else if tab.id == "nav.history" {
+                // Member 3: pass `makeEntryForm` into HistoryViewController's init.
+                root = PlaceholderViewController(title: tab.title)
             } else if tab.id == "nav.insights" {
                 root = InsightsPlaceholderViewController(makeMoodWeather: makeMoodWeather)
             } else {

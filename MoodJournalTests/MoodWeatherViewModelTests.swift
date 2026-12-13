@@ -101,6 +101,21 @@ final class MoodWeatherViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
     }
 
+    func testReadFailureShowsErrorInsteadOfEmptyState() {
+        let repository = MockMoodRepository(loadOutcome: .readFailed("disk error"))
+        let viewModel = MoodWeatherViewModel(repository: repository)
+
+        XCTAssertEqual(viewModel.state.errorMessage, RepositoryError.readFailed("disk error").errorDescription)
+        XCTAssertFalse(viewModel.state.isEmpty, "a failed read is not an empty journal")
+        XCTAssertFalse(viewModel.state.isLoading)
+    }
+
+    func testNoErrorAfterSuccessfulLoad() {
+        let viewModel = MoodWeatherViewModel(repository: MockMoodRepository(entries: [entry(.good, .clear)]))
+
+        XCTAssertNil(viewModel.state.errorMessage)
+    }
+
     func testViewModelIsDeallocated() {
         assertDeallocated({ MoodWeatherViewModel(repository: MockMoodRepository()) }) { viewModel in
             viewModel.select(index: 2)

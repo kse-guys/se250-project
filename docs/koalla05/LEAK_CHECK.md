@@ -65,11 +65,11 @@ Product ▸ Profile ▸ Leaks, then repeat the flows. The goal is a green track 
 
 ## Results
 
-| Flow | Owner | deinit test | VC deinit logged | VM deinit logged | heap / leaks (CLI) | Notes |
+| Flow | Owner | deinit test | VC deinit logged | VM deinit logged | Memory Graph | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Log a mood (tab root: Today) | Member 2 | ✅ `TodayViewModelTests`, `TodayViewControllerTests`, `JarViewTests` (VM, VC, container) | n/a (tab root) | n/a (tab root) | ✅ 1 `TodayViewController`, 1 `TodayViewModel` (`heap`) | Checked with `leaks` + `heap` on the app, see below |
-| Entry form: new and edit (presented) | Member 2 | ✅ `EntryFormViewControllerTests.testFormIsDeallocatedAfterDismissal`, `testFactoryFormIsDeallocated` (VC, VM, and the form's `view`), `LogMoodViewModelTests` | ✅ by test | ✅ by test | ✅ 0 `EntryFormViewController`, 0 `LogMoodViewModel` after 5 open/close and 3 saves | Haptics generators are tied to the form's view; a weak reference to the view becomes nil after the navigation controller is released, so there is no cycle |
-| Mood & Weather (pushed from Insights) | Member 2 | ✅ `MoodWeatherViewModelTests`, `MoodWeatherViewControllerTests`, `WeatherComponentsTests` | ✅ by test | ✅ by test | ✅ 0 `MoodWeatherViewController`, 0 `MoodWeatherViewModel` after 3 push/pop | |
+| Log a mood (tab root: Today) | Member 2 | ✅ `TodayViewModelTests`, `TodayViewControllerTests`, `JarViewTests` (VM, VC, container) | n/a (tab root) | n/a (tab root) | ☐ 1 instance | CLI (`heap`, see below): ✅ 1 `TodayViewController`, 1 `TodayViewModel` |
+| Entry form: new and edit (presented) | Member 2 | ✅ `EntryFormViewControllerTests.testFormIsDeallocatedAfterDismissal`, `testFactoryFormIsDeallocated` (VC, VM, and the form's `view`), `LogMoodViewModelTests` | ✅ by test | ✅ by test | ☐ 0 after close | CLI (`heap`, see below): ✅ 0 `EntryFormViewController`, 0 `LogMoodViewModel` after 5 open/close and 3 saves. Haptics generators are tied to the form's view; a weak reference to the view becomes nil after the navigation controller is released, so there is no cycle |
+| Mood & Weather (pushed from Insights) | Member 2 | ✅ `MoodWeatherViewModelTests`, `MoodWeatherViewControllerTests`, `WeatherComponentsTests` | ✅ by test | ✅ by test | ☐ 0 after close | CLI (`heap`, see below): ✅ 0 `MoodWeatherViewController`, 0 `MoodWeatherViewModel` after 3 push/pop |
 | History list, search, filter (tab root) | Member 3 | ☐ VM | n/a | n/a | ☐ 1 instance | |
 | Delete an entry (swipe) | Member 3 | — | — | — | ☐ no leftover cells | |
 | Insights (tab root) | Member 4 | ☐ VM | n/a | n/a | ☐ 1 instance | |

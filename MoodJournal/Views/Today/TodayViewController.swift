@@ -18,6 +18,7 @@ final class TodayViewController: UIViewController {
     private let latestCard = LatestEntryCardView()
     private let moreBadge = UILabel()
     private var isOnScreen = false
+    private var isShowingNotice = false
     private var cancellables = Set<AnyCancellable>()
 
     init(
@@ -73,6 +74,7 @@ final class TodayViewController: UIViewController {
         isOnScreen = true
         viewModel.setJarVisible(true)
         startTiltIfVisible()
+        presentNoticeIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -143,6 +145,27 @@ final class TodayViewController: UIViewController {
         moreBadge.text = "+\(state.hiddenCount)"
         moreBadge.isHidden = state.hiddenCount == 0
         container.accessibilityLabel = Self.jarLabel(for: state)
+        presentNoticeIfNeeded()
+    }
+
+    // MARK: - Recovery notice
+
+    /// Shows the recovery notice once, when Today is on screen and nothing else is presented.
+    private func presentNoticeIfNeeded() {
+        guard let notice = viewModel.state.notice, !isShowingNotice,
+              viewIfLoaded?.window != nil, presentedViewController == nil else { return }
+        isShowingNotice = true
+        let alert = UIAlertController(title: "Journal Restored", message: notice, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+            self?.acknowledgeNotice()
+        })
+        present(alert, animated: true)
+    }
+
+    /// The OK button of the recovery notice.
+    func acknowledgeNotice() {
+        isShowingNotice = false
+        viewModel.dismissNotice()
     }
 
     /// "Today, 3 entries: Good, Bad, Great" (design 8), from the state so VoiceOver is never stale.
@@ -162,15 +185,16 @@ final class TodayViewController: UIViewController {
         guard presentedViewController == nil else { return }
         // Before presenting: the repository publishes the new entry while the sheet still covers the jar.
         viewModel.setJarVisible(false)
-        let presented = makeEntryForm(mode)
+        let presented = makeEntryForm(mode) { [weak self] in self?.formDidDismiss() }
         // The sheet covers the jar, so tilt pauses until Today shows again (design 6, row 6).
         tilt.stop()
-        let root = (presented as? UINavigationController)?.viewControllers.first ?? presented
-        (root as? EntryFormViewController)?.onDismiss = { [weak self] in
-            self?.viewModel.setJarVisible(true)
-            self?.startTiltIfVisible()
-        }
         present(presented, animated: true)
+    }
+
+    private func formDidDismiss() {
+        viewModel.setJarVisible(true)
+        startTiltIfVisible()
+        presentNoticeIfNeeded()
     }
 
     /// Tilt runs only while the jar is really on screen: Today visible, no sheet, no Reduce Motion.
@@ -217,6 +241,10 @@ final class TodayViewController: UIViewController {
         // Grows with tall screens, but never below the jar's minimum (Dynamic Type scrolls instead).
         let preferredJarHeight = container.heightAnchor.constraint(equalTo: frame.heightAnchor, multiplier: 0.45)
         preferredJarHeight.priority = .defaultHigh
+        // Prefer 320 pt, but iPad Slide Over is 320 pt wide including the margins: shrink there
+        // instead of breaking a required constraint.
+        let preferredJarWidth = container.widthAnchor.constraint(greaterThanOrEqualToConstant: 320)
+        preferredJarWidth.priority = .defaultHigh
 
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -233,7 +261,7 @@ final class TodayViewController: UIViewController {
             container.bottomAnchor.constraint(equalTo: jarHolder.bottomAnchor),
             container.leadingAnchor.constraint(equalTo: jarHolder.leadingAnchor),
             container.trailingAnchor.constraint(equalTo: jarHolder.trailingAnchor),
-            container.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
+            preferredJarWidth,
             container.heightAnchor.constraint(greaterThanOrEqualToConstant: JarView.minimumHeight),
             preferredJarHeight,
 

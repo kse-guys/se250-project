@@ -18,6 +18,7 @@ History (Member 3) must open the same form to edit an entry. The rubric's archit
 - **`LogMoodViewModel`** handles the form: mood, tags, note, Save, and the new or edit mode.
 - **`EntryFormFactory`**, `(EntryFormMode) -> UIViewController`, builds the form. It is created once in `SceneDelegate` and passed through `init` to `TodayViewController`, and later to History.
 - The form does not know who opened it. Today and History open it the same way: `makeEntryForm(.new(mood))` or `makeEntryForm(.edit(entry))`.
+- **Update after PR review:** the factory now takes the dismiss callback, `(EntryFormMode, @escaping () -> Void) -> UIViewController`, and wires it into the form's `onDismiss`, so callers never unwrap or cast what it builds: `makeEntryForm(.edit(entry), { … })`.
 - All classes are `final` (lecture 1_3). View models import only `Foundation` and `Combine`.
 
 ## Alternatives considered

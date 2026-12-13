@@ -17,6 +17,8 @@ struct TodayState: Equatable {
     var latest: MoodEntry?
     /// `false` while loading and after a failed read.
     var canLog: Bool
+    /// A one-time message after the journal was recovered from a corrupt file; nil once dismissed.
+    var notice: String?
 }
 
 /// State of the Today screen and the stream of jar changes (design 5.1 and 5.3, ADR 005).
@@ -25,9 +27,11 @@ struct TodayState: Equatable {
 /// updates are merged and emitted once when the jar becomes visible again.
 final class TodayViewModel {
     static let jarCapacity = 24
+    static let recoveredNotice =
+        "Your journal couldn't be read, so it was moved to a backup and a new one was started."
 
     @Published private(set) var state = TodayState(
-        phase: .loading, balls: [], hiddenCount: 0, latest: nil, canLog: false
+        phase: .loading, balls: [], hiddenCount: 0, latest: nil, canLog: false, notice: nil
     )
     let jarUpdates: AnyPublisher<JarUpdate, Never>
 
@@ -39,6 +43,7 @@ final class TodayViewModel {
     private var lastBalls: [JarBall]?
     private var pending = JarUpdate.none
     private var isJarVisible = false
+    private var isNoticeDismissed = false
     private var cancellables = Set<AnyCancellable>()
 
     init(
@@ -80,6 +85,12 @@ final class TodayViewModel {
         if !update.isEmpty { updatesSubject.send(update) }
     }
 
+    /// The user has read the recovery notice; it does not come back.
+    func dismissNotice() {
+        isNoticeDismissed = true
+        state.notice = nil
+    }
+
     private func recompute() {
         let date = now()   // one "today" for the whole pass, even if the clock ticks past midnight
         let today = entries.sortedNewestFirst().filter { calendar.isDate($0.date, inSameDayAs: date) }
@@ -92,12 +103,17 @@ final class TodayViewModel {
         } else {
             phase = .ready
         }
+        var notice: String?
+        if case .recoveredFromCorruptFile = loadOutcome, !isNoticeDismissed {
+            notice = Self.recoveredNotice
+        }
         state = TodayState(
             phase: phase,
             balls: balls,
             hiddenCount: today.count - capped.count,
             latest: today.first,
-            canLog: phase == .ready
+            canLog: phase == .ready,
+            notice: notice
         )
 
         let update = JarDiff.make(old: lastBalls, new: balls)

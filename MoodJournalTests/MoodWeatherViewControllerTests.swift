@@ -172,6 +172,27 @@ final class MoodWeatherViewControllerTests: XCTestCase {
         XCTAssertTrue(controller.collectionView.isHidden)
     }
 
+    func testReadFailureShowsErrorAndHidesPages() {
+        let controller = makeScreen(repository: MockMoodRepository(loadOutcome: .readFailed("disk error")))
+
+        let errorLabel = controller.errorLabel
+        XCTAssertEqual(errorLabel.accessibilityIdentifier, "moodWeather.error")
+        XCTAssertTrue(errorLabel.isDescendant(of: controller.view))
+        XCTAssertFalse(errorLabel.isHidden)
+        XCTAssertEqual(errorLabel.text, RepositoryError.readFailed("disk error").errorDescription)
+        XCTAssertTrue(errorLabel.adjustsFontForContentSizeCategory)
+        XCTAssertTrue(controller.emptyLabel.isHidden, "not the \"no weather data\" empty state")
+        XCTAssertTrue(controller.collectionView.isHidden)
+        XCTAssertTrue(controller.selectorView.isHidden)
+        XCTAssertTrue(controller.loadingIndicator.isHidden)
+    }
+
+    func testErrorLabelHiddenAfterSuccessfulLoad() {
+        let controller = makeScreen()
+
+        XCTAssertTrue(controller.errorLabel.isHidden)
+    }
+
     func testOnlyVisibleSkyAnimates() {
         let controller = makeScreen()
         let width = controller.collectionView.bounds.width

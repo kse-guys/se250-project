@@ -8,9 +8,11 @@ struct MoodWeatherState: Equatable {
     var curve: [TemperaturePoint]
     /// "You feel best on clear days", or nil when no condition qualifies.
     var headline: String?
-    /// No entry has weather.
+    /// No entry has weather. Always `false` after a failed read: the journal is not really empty.
     var isEmpty: Bool
     var isLoading: Bool
+    /// Set when the journal could not be read; the screen shows it instead of the pages.
+    var errorMessage: String?
 }
 
 final class MoodWeatherViewModel {
@@ -26,11 +28,15 @@ final class MoodWeatherViewModel {
             curve: [],
             headline: nil,
             isEmpty: true,
-            isLoading: true
+            isLoading: true,
+            errorMessage: nil
         )
-        cancellable = repository.entriesPublisher.sink { [weak self] entries in
-            self?.apply(entries)
-        }
+        // After a failed read the repository sends `[]`, so the outcome decides between
+        // "empty" and "error" (ADR 004). No receive(on:): the repository delivers on main.
+        cancellable = Publishers.CombineLatest(repository.entriesPublisher, repository.loadOutcomePublisher)
+            .sink { [weak self] entries, outcome in
+                self?.apply(entries, outcome: outcome)
+            }
     }
 
     deinit { Lifecycle.logDeinit(self) }
@@ -40,7 +46,7 @@ final class MoodWeatherViewModel {
         state.selectedIndex = min(max(index, 0), last)
     }
 
-    private func apply(_ entries: [MoodEntry]) {
+    private func apply(_ entries: [MoodEntry], outcome: LoadOutcome) {
         let pages = MoodWeatherCalculator.summaries(entries)
         let best = MoodWeatherCalculator.bestCondition(pages)
 
@@ -48,7 +54,13 @@ final class MoodWeatherViewModel {
         next.pages = pages
         next.curve = MoodWeatherCalculator.temperatureCurve(entries)
         next.headline = best.map { "You feel best on \(MoodWeatherCalculator.adjective($0)) days" }
-        next.isEmpty = !entries.contains { $0.weather != nil }
+        if case .readFailed(let message) = outcome {
+            next.errorMessage = RepositoryError.readFailed(message).errorDescription
+            next.isEmpty = false
+        } else {
+            next.errorMessage = nil
+            next.isEmpty = !entries.contains { $0.weather != nil }
+        }
         next.isLoading = false
         if !hasReceivedEntries {
             hasReceivedEntries = true
