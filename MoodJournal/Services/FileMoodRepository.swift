@@ -84,8 +84,12 @@ nonisolated final class FileMoodRepository: MoodRepository, @unchecked Sendable 
     }
 
     func deleteAll() -> AnyPublisher<Void, RepositoryError> {
+        replaceAll(with: [])
+    }
+
+    func replaceAll(with replacement: [MoodEntry]) -> AnyPublisher<Void, RepositoryError> {
         perform { entries in
-            entries.removeAll()
+            entries = try replacement.validatedJournalReplacement()
         }
     }
 

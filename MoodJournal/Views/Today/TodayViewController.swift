@@ -18,7 +18,6 @@ final class TodayViewController: UIViewController {
     private let latestCard = LatestEntryCardView()
     private let moreBadge = UILabel()
     private var isOnScreen = false
-    private var isShowingNotice = false
     private var cancellables = Set<AnyCancellable>()
 
     init(
@@ -74,7 +73,6 @@ final class TodayViewController: UIViewController {
         isOnScreen = true
         viewModel.setJarVisible(true)
         startTiltIfVisible()
-        presentNoticeIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -145,27 +143,6 @@ final class TodayViewController: UIViewController {
         moreBadge.text = "+\(state.hiddenCount)"
         moreBadge.isHidden = state.hiddenCount == 0
         container.accessibilityLabel = Self.jarLabel(for: state)
-        presentNoticeIfNeeded()
-    }
-
-    // MARK: - Recovery notice
-
-    /// Shows the recovery notice once, when Today is on screen and nothing else is presented.
-    private func presentNoticeIfNeeded() {
-        guard let notice = viewModel.state.notice, !isShowingNotice,
-              viewIfLoaded?.window != nil, presentedViewController == nil else { return }
-        isShowingNotice = true
-        let alert = UIAlertController(title: "Journal Restored", message: notice, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
-            self?.acknowledgeNotice()
-        })
-        present(alert, animated: true)
-    }
-
-    /// The OK button of the recovery notice.
-    func acknowledgeNotice() {
-        isShowingNotice = false
-        viewModel.dismissNotice()
     }
 
     /// "Today, 3 entries: Good, Bad, Great" (design 8), from the state so VoiceOver is never stale.
@@ -194,7 +171,6 @@ final class TodayViewController: UIViewController {
     private func formDidDismiss() {
         viewModel.setJarVisible(true)
         startTiltIfVisible()
-        presentNoticeIfNeeded()
     }
 
     /// Tilt runs only while the jar is really on screen: Today visible, no sheet, no Reduce Motion.

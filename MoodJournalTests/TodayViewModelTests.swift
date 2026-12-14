@@ -111,33 +111,10 @@ final class TodayViewModelTests: XCTestCase {
         XCTAssertFalse(sut.state.canLog)
     }
 
-    func testRecoveredFromCorruptFileShowsNotice() {
+    func testRecoveredJournalCanLog() {
         makeSUT(loadOutcome: .recoveredFromCorruptFile(backup: URL(fileURLWithPath: "/tmp/backup.json")))
-
-        XCTAssertEqual(
-            sut.state.notice,
-            "Your journal couldn't be read, so it was moved to a backup and a new one was started."
-        )
-        XCTAssertTrue(sut.state.canLog, "a recovered journal is usable")
-    }
-
-    func testNoNoticeAfterNormalLoad() {
-        makeSUT(entries: [entry(hour: 9)])
-        XCTAssertNil(sut.state.notice)
-    }
-
-    func testNoNoticeAfterReadFailure() {
-        makeSUT(loadOutcome: .readFailed("boom"))
-        XCTAssertNil(sut.state.notice, "a failed read shows the error, not the recovery notice")
-    }
-
-    func testDismissNoticeClearsItForGood() {
-        makeSUT(loadOutcome: .recoveredFromCorruptFile(backup: URL(fileURLWithPath: "/tmp/backup.json")))
-
-        sut.dismissNotice()
-        repository.send([entry(hour: 10)])
-
-        XCTAssertNil(sut.state.notice, "the notice is shown once")
+        XCTAssertEqual(sut.state.phase, .ready)
+        XCTAssertTrue(sut.state.canLog)
     }
 
     func testFirstVisibleEmitsInitialUpdate() {

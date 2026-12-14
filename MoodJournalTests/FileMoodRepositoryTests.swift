@@ -245,6 +245,34 @@ final class FileMoodRepositoryTests: XCTestCase {
         XCTAssertEqual(currentEntries(makeRepository()), [])
     }
 
+    func testReplaceAllPublishesOneSortedListAndPersistsIt() throws {
+        try FileMoodRepository.writeStore([Fixtures.entry()], in: directory)
+        let repository = makeLoadedRepository()
+        let newest = Fixtures.entry()
+        let oldest = Fixtures.entry(daysAgo: 1)
+        var published: [[MoodEntry]] = []
+        let subscription = repository.entriesPublisher.dropFirst().sink { published.append($0) }
+
+        XCTAssertNil(awaitCompletion(repository.replaceAll(with: [oldest, newest])))
+        XCTAssertEqual(published, [[newest, oldest]])
+        XCTAssertEqual(currentEntries(makeRepository()), [newest, oldest])
+        subscription.cancel()
+    }
+
+    func testFailedReplacementKeepsTheOldJournalInMemoryAndOnDisk() throws {
+        let original = Fixtures.entry()
+        try FileMoodRepository.writeStore([original], in: directory)
+        let repository = makeLoadedRepository()
+        var invalid = Fixtures.entry()
+        invalid.weather = WeatherSnapshot(condition: .clear, temperatureC: .infinity)
+
+        guard case .writeFailed = awaitCompletion(repository.replaceAll(with: [invalid])) else {
+            return XCTFail("Expected the replacement to fail encoding")
+        }
+        XCTAssertEqual(currentEntries(repository), [original])
+        XCTAssertEqual(currentEntries(makeRepository()), [original])
+    }
+
     // MARK: - Failures
 
     func testCorruptFileIsBackedUpAndStoreStartsEmpty() throws {

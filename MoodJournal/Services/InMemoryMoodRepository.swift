@@ -58,8 +58,12 @@ final class InMemoryMoodRepository: MoodRepository {
     }
 
     func deleteAll() -> AnyPublisher<Void, RepositoryError> {
+        replaceAll(with: [])
+    }
+
+    func replaceAll(with replacement: [MoodEntry]) -> AnyPublisher<Void, RepositoryError> {
         apply { entries in
-            entries.removeAll()
+            entries = try replacement.validatedJournalReplacement()
         }
     }
 
