@@ -54,7 +54,7 @@ MVVM with protocols and constructor injection. One simple rule keeps it honest: 
 - **Services** — `MoodRepository`, `NotificationScheduler`, `WeatherService` as protocols, with JSON file, UserNotifications and URLSession implementations. Tests swap in mocks.
 - **ViewModels** — `LogMoodViewModel`, `HistoryViewModel`, `InsightsViewModel`. They take services in `init`, expose state with `@Published` and take user actions as methods.
 - **Views** — view controllers and custom views. They subscribe to the view model and render; no business logic.
-- **Composition** — an `AppDependencies` object built in `SceneDelegate` creates services and passes them into each screen. Optional: a coordinator for navigation.
+- **Composition** — `MoodJournalApp` holds the process-wide `AppServices`. `SceneDelegate` builds the scene's factories and injects the shared repository and other dependencies into each screen.
 
 **Memory management**
 

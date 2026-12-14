@@ -27,6 +27,7 @@ final class MockMoodRepository: MoodRepository {
     private(set) var updated: [MoodEntry] = []
     private(set) var deletedIDs: [MoodEntry.ID] = []
     private(set) var deleteAllCount = 0
+    private(set) var replacements: [[MoodEntry]] = []
 
     /// - Parameter emitsImmediately: `true` (default) publishes `entries` and `loadOutcome`
     ///   right away. `false` publishes nothing until `finishLoading()` is called.
@@ -79,6 +80,17 @@ final class MockMoodRepository: MoodRepository {
     func deleteAll() -> AnyPublisher<Void, RepositoryError> {
         deleteAllCount += 1
         return respond { entries in entries.removeAll() }
+    }
+
+    func replaceAll(with replacement: [MoodEntry]) -> AnyPublisher<Void, RepositoryError> {
+        replacements.append(replacement)
+        do {
+            let validated = try replacement.validatedJournalReplacement()
+            return respond { $0 = validated }
+        } catch {
+            return Fail(error: error as? RepositoryError ?? .writeFailed(error.localizedDescription))
+                .eraseToAnyPublisher()
+        }
     }
 
     private func respond(echo change: (inout [MoodEntry]) -> Void) -> AnyPublisher<Void, RepositoryError> {

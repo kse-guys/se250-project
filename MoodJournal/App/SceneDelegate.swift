@@ -2,15 +2,10 @@ import Combine
 import CoreMotion
 import UIKit
 
-/// Composition root. Temporary shell created by Member 1 so the team can start;
-/// Member 4 owns the real tab bar, `AppDependencies` and screen wiring.
-/// Member 2 wires the Log tab here (ADR 009).
+/// The composition root for each window.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    /// One CMMotionManager per scene (Apple recommends one per app; iPhone runs a single scene, and a
-    /// shared manager would let one iPad window stop tilt for another).
     private let motionManager = CMMotionManager()
-    /// One appearance choice for the app; the window follows it (System by default).
     private let appearanceStore = UserDefaultsAppearanceStore()
     private var appearanceCancellable: AnyCancellable?
 
@@ -19,29 +14,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
-        guard let windowScene = scene as? UIWindowScene else { return }
-
-        // Shared by every window: services.repository for all screens, and
-        // services.weatherProvider for LogMoodViewModel (Member 2, ADR 007).
-        guard let services = (UIApplication.shared.delegate as? MoodJournalApp)?.services else { return }
-
-        let motion = SystemMotionPreferences()
-        let makeEntryForm = EntryForm.makeFactory(
-            repository: services.repository,
-            weatherProvider: services.weatherProvider,
-            motion: motion
-        )
-        let makeMoodWeather = MoodWeather.makeFactory(repository: services.repository, motion: motion)
+        guard let windowScene = scene as? UIWindowScene,
+              let app = UIApplication.shared.delegate as? MoodJournalApp else { return }
 
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = Self.makeTabBarController(
-            services: services,
-            makeEntryForm: makeEntryForm,
-            makeMoodWeather: makeMoodWeather,
-            motion: motion,
-            motionManager: motionManager,
-            appearanceStore: appearanceStore
-        )
+        window.rootViewController = makeTabBarController(services: app.services) { [weak app] in
+            app?.claimRecoveryNotice() ?? false
+        }
         window.overrideUserInterfaceStyle = appearanceStore.mode.userInterfaceStyle
         appearanceCancellable = appearanceStore.changes
             .sink { [weak window] mode in window?.overrideUserInterfaceStyle = mode.userInterfaceStyle }
@@ -49,64 +28,24 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
     }
 
-    static func makeTabBarController(
+    private func makeTabBarController(
         services: AppServices,
-        makeEntryForm: @escaping EntryFormFactory,
-        makeMoodWeather: @escaping MoodWeatherFactory,
-        motion: MotionPreferences,
-        motionManager: CMMotionManager,
-        appearanceStore: AppearanceStore
+        claimRecoveryNotice: @escaping () -> Bool
     ) -> UITabBarController {
-        let tabs: [(title: String, symbol: String, id: String)] = [
-            ("Log", "square.and.pencil", "nav.log"),
-            ("History", "list.bullet", "nav.history"),
-            ("Insights", "chart.bar", "nav.insights"),
-            ("Settings", "gearshape", "nav.settings")
-        ]
-        let tabBarController = UITabBarController()
-        // Haptics are presentation effects: tie them to the tab bar's view, which outlives every tab.
-        let haptics = UIKitHaptics(view: tabBarController.view)
-        let dayChanges = NotificationCenter.default
-            .publisher(for: UIApplication.significantTimeChangeNotification)
+        let repository = services.repository
+        let motion = SystemMotionPreferences()
+        let makeEntryForm = EntryForm.makeFactory(
+            repository: repository, weatherProvider: services.weatherProvider, motion: motion
+        )
+        let makeMoodWeather = MoodWeather.makeFactory(repository: repository, motion: motion)
+        let dayChanges = NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
             .map { _ in () }
             .eraseToAnyPublisher()
-        tabBarController.viewControllers = tabs.map { tab in
-            let root: UIViewController
-            if tab.id == "nav.log" {
-                root = makeToday(services: services, makeEntryForm: makeEntryForm,
-                                 motion: motion, motionManager: motionManager, haptics: haptics,
-                                 appearanceStore: appearanceStore, dayChanges: dayChanges)
-            } else if tab.id == "nav.history" {
-                // Member 3: History edits entries through the shared form factory (ADR 009).
-                let viewModel = HistoryViewModel(repository: services.repository, dayChanges: dayChanges)
-                root = HistoryViewController(viewModel: viewModel, makeEntryForm: makeEntryForm)
-            } else if tab.id == "nav.insights" {
-                let viewModel = InsightsViewModel(repository: services.repository, dayChanges: dayChanges)
-                root = InsightsViewController(viewModel: viewModel, makeMoodWeather: makeMoodWeather)
-            } else {
-                root = PlaceholderViewController(title: tab.title)
-            }
-            let navigation = UINavigationController(rootViewController: root)
-            navigation.navigationBar.prefersLargeTitles = tab.id == "nav.log"
-            navigation.tabBarItem = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.symbol), selectedImage: nil)
-            navigation.tabBarItem.accessibilityIdentifier = tab.id
-            return navigation
-        }
-        return tabBarController
-    }
 
-    private static func makeToday(
-        services: AppServices,
-        makeEntryForm: @escaping EntryFormFactory,
-        motion: MotionPreferences,
-        motionManager: CMMotionManager,
-        haptics: HapticsPlaying,
-        appearanceStore: AppearanceStore,
-        dayChanges: AnyPublisher<Void, Never>
-    ) -> TodayViewController {
-        let viewModel = TodayViewModel(repository: services.repository, dayChanges: dayChanges)
-        return TodayViewController(
-            viewModel: viewModel,
+        let tabBar = AppTabBarController(repository: repository, claimRecoveryNotice: claimRecoveryNotice)
+        let haptics = UIKitHaptics(view: tabBar.view)
+        let today = TodayViewController(
+            viewModel: TodayViewModel(repository: repository, dayChanges: dayChanges),
             container: JarView(),
             makeEntryForm: makeEntryForm,
             haptics: haptics,
@@ -114,5 +53,52 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             tilt: CoreMotionTiltProvider(manager: motionManager),
             appearanceStore: appearanceStore
         )
+        let insights = InsightsViewController(
+            viewModel: InsightsViewModel(repository: repository, dayChanges: dayChanges),
+            makeMoodWeather: makeMoodWeather
+        )
+
+        let history = HistoryViewController(
+            viewModel: HistoryViewModel(repository: repository, dayChanges: dayChanges),
+            makeEntryForm: makeEntryForm
+        )
+        let settings = SettingsViewController(
+            viewModel: SettingsViewModel(repository: repository, scheduler: Self.makeNotificationScheduler()) {
+                DemoDataSeeder.makeEntries()
+            },
+            openURL: { UIApplication.shared.open($0) }
+        )
+
+        tabBar.viewControllers = [
+            makeTab(today, title: "Log", symbol: "square.and.pencil", id: "nav.log", largeTitle: true),
+            makeTab(history, title: "History", symbol: "list.bullet", id: "nav.history"),
+            makeTab(insights, title: "Insights", symbol: "chart.bar", id: "nav.insights"),
+            makeTab(settings, title: "Settings", symbol: "gearshape", id: "nav.settings", largeTitle: true)
+        ]
+        return tabBar
+    }
+
+    private static func makeNotificationScheduler() -> NotificationScheduler {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-uiTestNotifications"), index + 1 < arguments.count {
+            switch arguments[index + 1] {
+            case "granted": return StubNotificationScheduler(granted: true)
+            case "denied": return StubNotificationScheduler(granted: false)
+            default: break
+            }
+        }
+        #endif
+        return UserNotificationScheduler()
+    }
+
+    private func makeTab(
+        _ root: UIViewController, title: String, symbol: String, id: String, largeTitle: Bool = false
+    ) -> UINavigationController {
+        let navigation = UINavigationController(rootViewController: root)
+        navigation.navigationBar.prefersLargeTitles = largeTitle
+        navigation.tabBarItem = UITabBarItem(title: title, image: UIImage(systemName: symbol), selectedImage: nil)
+        navigation.tabBarItem.accessibilityIdentifier = id
+        return navigation
     }
 }

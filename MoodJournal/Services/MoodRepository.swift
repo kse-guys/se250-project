@@ -25,6 +25,17 @@ protocol MoodRepository: AnyObject {
     func update(_ entry: MoodEntry) -> AnyPublisher<Void, RepositoryError>
     func delete(id: MoodEntry.ID) -> AnyPublisher<Void, RepositoryError>
     func deleteAll() -> AnyPublisher<Void, RepositoryError>
+    /// Replaces the entire journal in one write. A failed replacement preserves the old journal.
+    func replaceAll(with entries: [MoodEntry]) -> AnyPublisher<Void, RepositoryError>
+}
+
+nonisolated extension Array where Element == MoodEntry {
+    func validatedJournalReplacement() throws -> [MoodEntry] {
+        guard Set(map(\.id)).count == count else {
+            throw RepositoryError.writeFailed("Duplicate entry identifiers in replacement")
+        }
+        return self
+    }
 }
 
 nonisolated enum LoadOutcome: Equatable, Sendable {
