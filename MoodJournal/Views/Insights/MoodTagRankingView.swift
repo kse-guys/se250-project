@@ -4,6 +4,7 @@ final class MoodTagRankingView: UIStackView {
     private let caption = UILabel()
     private let summary = UILabel()
     private let podium = UIStackView()
+    private lazy var lowestIcon = symbol("arrow.down", tint: .secondaryLabel)
     private let lowestText = UILabel()
     private let lowest = UIStackView()
     private var ranking: [RankedMoodTag] = []
@@ -19,12 +20,10 @@ final class MoodTagRankingView: UIStackView {
         summary.accessibilityIdentifier = "insights.tags"
         podium.spacing = 6
 
-        let tint = MoodLevel.awful.baseColor
-        lowest.addArrangedSubview(symbol("arrow.down", tint: tint))
+        lowest.addArrangedSubview(lowestIcon)
         lowest.addArrangedSubview(lowestText)
         lowest.alignment = .center
         lowest.spacing = 8
-        lowest.backgroundColor = tint.withAlphaComponent(0.12)
         lowest.layer.cornerRadius = Theme.spacing
         lowest.isLayoutMarginsRelativeArrangement = true
         lowest.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
@@ -62,31 +61,31 @@ final class MoodTagRankingView: UIStackView {
 
         summary.isHidden = true
         podium.isHidden = false
-        let usesRows = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let podiumTags = ranking.prefix { $0.place <= 3 }
+        // Include everyone tied at a podium rank. Rows give extra qualifiers enough room.
+        let usesRows = podiumTags.count > 3 || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         podium.axis = usesRows ? .vertical : .horizontal
         podium.alignment = usesRows ? .fill : .bottom
         podium.distribution = usesRows ? .fill : .fillEqually
-        let places = ranking.prefix(3).enumerated().map { index, result in
+        let places = podiumTags.enumerated().map { index, result in
             makePlace(for: result, position: index + 1, usesRows: usesRows, showsRank: ranking.count > 1)
         }
         let visualOrder = !usesRows && places.count == 3 ? [places[1], places[0], places[2]] : places
         visualOrder.forEach(podium.addArrangedSubview)
         podium.accessibilityElements = places
 
-        if ranking.count > 1 {
+        if last.place > 3 {
             let names = ranking.filter { $0.place == last.place }.map(\.tag.title).formatted(.list(type: .and))
             lowestText.text = "Lowest average: \(names) · \(score(last.averageMood))"
+            let tint = moodColor(for: last.averageMood)
+            lowestIcon.tintColor = tint
+            lowest.backgroundColor = tint.withAlphaComponent(0.12)
             lowest.isHidden = false
         }
     }
 
     private func makePlace(for result: RankedMoodTag, position: Int, usesRows: Bool, showsRank: Bool) -> UIStackView {
-        let tint: UIColor
-        switch result.place {
-        case 1: tint = MoodLevel.good.baseColor
-        case 2: tint = MoodLevel.bad.baseColor
-        default: tint = .systemOrange
-        }
+        let tint = moodColor(for: result.averageMood)
 
         let name = UILabel()
         style(name, as: .headline)
@@ -148,5 +147,9 @@ final class MoodTagRankingView: UIStackView {
 
     private func score(_ average: Double) -> String {
         average.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    private func moodColor(for average: Double) -> UIColor {
+        (MoodLevel(rawValue: Int(average.rounded())) ?? .okay).baseColor
     }
 }

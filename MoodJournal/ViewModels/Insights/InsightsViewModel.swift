@@ -4,6 +4,7 @@ import Foundation
 enum InsightsState: Equatable {
     case loading
     case empty
+    case noRecentEntries
     case populated(MoodInsights)
     case readFailed(String)
 }
@@ -34,7 +35,8 @@ final class InsightsViewModel {
             } else {
                 let date = now()
                 if entries.contains(where: { $0.date <= date }) {
-                    nextState = .populated(InsightsCalculator.calculate(entries, asOf: date, calendar: calendar))
+                    let insights = InsightsCalculator.calculate(entries, asOf: date, calendar: calendar)
+                    nextState = insights.monthlyAverage == nil ? .noRecentEntries : .populated(insights)
                 } else {
                     nextState = .empty
                 }

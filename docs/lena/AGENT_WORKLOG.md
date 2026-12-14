@@ -51,3 +51,9 @@
 Updated the README's tab wiring and demo instructions for the Insights change. The team table marks Insights as implemented locally, pending merge into `dev`. Final app wiring and the final README remain separate milestones. The [averaging ADR](adr/001_insights_averaging.md) records the day and tag weighting rules from the calculator.
 
 **Memory checks.** [View model deallocation](../../MoodJournalTests/InsightsViewModelTests.swift#L84) and [controller deallocation](../../MoodJournalTests/InsightsViewControllerTests.swift#L61) passed on iPhone 17 with iOS 26.5. Alla owns the app-wide [Memory Graph check](../koalla05/LEAK_CHECK.md#step-4--memory-graph-member-1).
+
+## 2026-12-14 — PR #4 review follow-up
+
+Podium tiles and the lowest-average row use the color of their rounded mood score. The podium includes all tags tied at a qualifying place and uses rows if more than three qualify. The lowest-average row appears when its tags fall outside the podium. A journal with only older entries now has its own message, and controller tests cover this state, read failures and the podium edge cases.
+
+**Verification.** All 27 selected Insights and Mood & Weather tests passed on iPhone 17 with iOS 26.5. The controller suite passed again after removing a Swift isolation warning in its test factory.

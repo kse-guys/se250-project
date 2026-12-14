@@ -106,6 +106,9 @@ final class InsightsViewController: UIViewController {
         case .empty:
             statusLabel.text = "Log a mood to see your insights here."
             statusLabel.accessibilityIdentifier = "insights.empty"
+        case .noRecentEntries:
+            statusLabel.text = "No moods logged in the last 30 days."
+            statusLabel.accessibilityIdentifier = "insights.noRecentEntries"
         case .readFailed(let message):
             statusLabel.text = message
             statusLabel.accessibilityIdentifier = "insights.error"

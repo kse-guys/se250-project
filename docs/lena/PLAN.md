@@ -34,7 +34,8 @@ The [Insights averaging decision](adr/001_insights_averaging.md) explains how th
 
 - With `MockMoodRepository`, a successful empty load shows the empty state. A failed read followed by an empty array shows the read error. Adding, editing and deleting entries updates the published metrics. Verify that the view model is released using the existing leak-test helper.
 - In XCUITest, launch an empty journal, save one **Good** mood in Log and open `nav.insights`. Both averages show the Good face with a VoiceOver value of 4 out of 5. The streak is one day. Open Mood & Weather and return to Insights. Inspect the chart in Dark Mode at a large Dynamic Type size. The five faces on the scale align with their respective grid lines.
-- With seeded data, display the highest three tag averages with the leader in the middle and the lowest score below the podium. At accessibility text sizes, display the ranked tags as rows. Tied scores share a place and follow the tag model's existing order.
+- With seeded data, display the top three places with the leader in the middle when three tags qualify. Tiles use the mood color for their score. Show the lowest average separately when its tags fall outside the podium. Tied tags share a place and all tags tied at a qualifying place appear. Use rows when more than three tags qualify or at accessibility text sizes.
+- A journal with entries older than 30 days and none in the window shows a distinct message. A failed read shows the repository's error message.
 
 ### 3. Finish app wiring · #17
 
