@@ -29,6 +29,7 @@ The [Insights averaging decision](adr/001_insights_averaging.md) explains how th
 - [x] Build `InsightsViewModel` around `entriesPublisher` and `loadOutcomePublisher`. Publish loading, empty, populated and read-error states. Recalculate on repository changes and when the calendar day changes, using the significant-time-change pattern already used by Today.
 - [x] Replace `InsightsPlaceholderViewController` with a UIKit controller showing both averages, streak, a top-three tag podium with the lowest average below it, and a custom seven-day bar chart. Use the existing theme, tag symbols and system text styles. Give each chart day a VoiceOver description for its value or gap.
 - [x] Keep the **Mood & Weather** card, its identifier `insights.moodWeather` and the injected `MoodWeatherFactory`. The weather screen already handles an empty dataset. Adapt the placeholder tests to exercise the real controller. [Integration request](../olesia/requests/2026-12-13-insights-weather-entry.md)
+- [x] Connect `nav.insights` to the shared repository, the scene's day-change publisher and `MoodWeatherFactory`.
 
 **Acceptance criteria**
 
@@ -37,24 +38,30 @@ The [Insights averaging decision](adr/001_insights_averaging.md) explains how th
 - With seeded data, display the top three places with the leader in the middle when three tags qualify. Tiles use the mood color for their score. Show the lowest average separately when its tags fall outside the podium. Tied tags share a place and all tags tied at a qualifying place appear. Use rows when more than three tags qualify or at accessibility text sizes.
 - A journal with entries older than 30 days and none in the window shows a distinct message. A failed read shows the repository's error message.
 
-### 3. Finish app wiring · #17
+### 3. Verify History integration and finish app-shell behavior · #17
 
-- [ ] Build a small `AppDependencies` in the app layer from the existing `AppServices`. Pass each screen just the dependencies it uses. Keep a single repository across windows, the current scene-owned motion manager and the existing entry-form and weather factories. [Current wiring](../../MoodJournal/App/SceneDelegate.swift)
-- [x] Connect Insights to the shared repository and the app's day-change notifications. Preserve the existing tab identifier and Mood & Weather route.
-- [ ] Connect History's edit action to `makeEntryForm` when Vika's screen lands. Connect Settings when milestone 4 lands. Preserve the existing tab identifiers and appearance switching.
-- [ ] Show the agreed one-time notice when the repository recovers a corrupt file. Handle this at app composition so switching tabs cannot repeat the notice. [Data-layer integration checks](../koalla05/PLAN.md)
+- [x] Compose the tabs in `SceneDelegate` from the existing `AppServices`. Pass dependencies through each screen's initializer. Keep one repository per process, the scene-owned motion manager and appearance store, and the existing factories. [Current wiring](../../MoodJournal/App/SceneDelegate.swift)
+- [x] Verify the History wiring from PR #5. The `nav.history` tab uses the shared repository and opens the existing form in `.edit(entry)` mode through the injected `EntryFormFactory`.
+- [x] Present the recovery notice from the app shell on `.recoveredFromCorruptFile`. The app delegate tracks whether the notice has been shown during the process. [Data-layer integration checks](../koalla05/PLAN.md)
+- [x] Keep the app-shell regression tests and cover changes across Log, History and Insights in one UI test.
 
-**Acceptance criteria.** Save in Log, open History, edit the mood and return to Insights. Both screens reflect the edit. Deleting the last entry clears Insights. Run the existing shell and Mood & Weather UI tests alongside this flow. The History integration check becomes runnable once Vika's screen is available.
+**Acceptance criteria**
+
+- From an empty journal, save a **Good** mood in Log. History shows one entry, and both Insights averages are **4**.
+- Edit that entry to **Bad** using the History form. History shows the same entry with its original ID, Log shows Bad as the latest mood, and both Insights averages are **2**.
+- Delete the entry in History. History and Insights show their empty states, and Log clears the jar and latest entry. The updates are visible in the same app session.
+- A recovered journal shows the notice with any tab selected. Dismissing the notice and switching tabs or recreating the tab bar does not show it again. A successful normal load and an unreadable file leave the notice hidden.
+- The existing app-shell, History, Insights and Mood & Weather regression tests pass alongside the cross-tab flow.
 
 ### 4. Implement Settings · stretch, #10
 
 The fourth tab already exists. Start with the reminder, then add the data actions and theme picker described in [Olesia's handover](../olesia/requests/2026-12-13-settings-handover.md). Her [Settings plan, S2–S8](../olesia/PLAN-settings.md) contains the proposed interfaces, identifiers and test cases.
 
-- [ ] Replace the Settings placeholder. Give `SettingsViewModel` an injectable reminder scheduler. Ask for permission when the user enables reminders, schedule a single repeating notification at the selected local time, and refresh the switch when returning from system Settings.
+- [ ] Replace the Settings placeholder and connect the screen to `nav.settings` in `SceneDelegate`. Inject the shared repository and the reminder scheduler into `SettingsViewModel`. Ask for permission when the user enables reminders, schedule a single repeating notification at the selected local time, and refresh the switch when returning from system Settings.
 - [ ] Confirm destructive actions before deleting entries or replacing them with demo data. Use the shared repository, prevent overlapping operations and surface failures. Use the existing seed until Alla's presentation dataset is available.
 - [ ] Connect the jar theme picker when a second theme is available. The winter artwork and richer seed data are Alla's deliverables.
 
-**Acceptance criteria.** With a fake scheduler, changing the time replaces the pending reminder, turning it off removes it, and denied permission leaves it off. Cancelling deletion preserves the journal. Confirming deletion clears Log and Insights. Test interrupted demo loading and report the actual result. Verify notification delivery on a device or simulator with permission granted.
+**Acceptance criteria.** Selecting `nav.settings` opens the real Settings screen. With a fake scheduler, changing the time replaces the pending reminder, turning it off removes it, and denied permission leaves it off. Cancelling deletion preserves the journal. Confirming deletion clears Log, History and Insights. Test interrupted demo loading and report the actual result. Verify notification delivery on a device or simulator with permission granted.
 
 ### 5. Prepare the submission · #19–20
 

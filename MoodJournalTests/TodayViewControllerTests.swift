@@ -363,53 +363,6 @@ final class TodayViewControllerTests: XCTestCase {
         XCTAssertLessThanOrEqual(jar.convert(jar.bounds, to: sut.view).maxX, sut.view.bounds.width - Theme.spacing + 0.5)
     }
 
-    // MARK: - Recovery notice
-
-    private static let recovered = LoadOutcome.recoveredFromCorruptFile(backup: URL(fileURLWithPath: "/tmp/backup.json"))
-
-    func testRecoveredJournalShowsNoticeAlert() throws {
-        try makeSUT(loadOutcome: Self.recovered)
-        try showSUT()
-
-        waitUntil { sut.presentedViewController is UIAlertController }
-        let alert = try XCTUnwrap(sut.presentedViewController as? UIAlertController)
-        XCTAssertEqual(alert.preferredStyle, .alert)
-        XCTAssertEqual(alert.message, "Your journal couldn't be read, so it was moved to a backup and a new one was started.")
-        XCTAssertEqual(alert.actions.map(\.title), ["OK"])
-    }
-
-    func testAcknowledgingNoticeDismissesItInViewModel() throws {
-        try makeSUT(loadOutcome: Self.recovered)
-        try showSUT()
-        waitUntil { sut.presentedViewController is UIAlertController }
-
-        sut.acknowledgeNotice()
-
-        XCTAssertNil(viewModel.state.notice)
-    }
-
-    func testNoticeIsShownOnlyOnce() throws {
-        try makeSUT(loadOutcome: Self.recovered)
-        try showSUT()
-        waitUntil { sut.presentedViewController is UIAlertController }
-        sut.acknowledgeNotice()
-        sut.dismiss(animated: false)
-        waitUntil { sut.presentedViewController == nil }
-
-        repository.send([Fixtures.entry(mood: .good)])
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-
-        XCTAssertNil(sut.presentedViewController, "the notice must not come back")
-    }
-
-    func testNoNoticeAfterNormalLoad() throws {
-        try makeSUT()
-        try showSUT()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-
-        XCTAssertNil(sut.presentedViewController)
-    }
-
     // MARK: - Appearance menu
 
     private func appearanceActions() throws -> [UIAction] {
