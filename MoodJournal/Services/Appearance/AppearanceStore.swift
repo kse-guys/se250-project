@@ -42,6 +42,8 @@ nonisolated final class UserDefaultsAppearanceStore: AppearanceStore {
         self.key = key
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     var mode: AppearanceMode {
         get { defaults.string(forKey: key).flatMap(AppearanceMode.init(rawValue:)) ?? .system }
         set {
