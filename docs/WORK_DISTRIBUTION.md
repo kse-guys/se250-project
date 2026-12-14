@@ -53,7 +53,7 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 13 | Dark Mode / Dynamic Type / VoiceOver pass | Olesia | ⬜ | | Log, entry form and the Mood & Weather empty state audited (`performAccessibilityAudit`); Mood & Weather with data and other screens after merge |
 | 14 | History tab (by week, delete, search, tag filter, edit via `makeEntryForm`) | Vika | ⬜ | | |
 | 15 | History UI tests; bug bash on a real iPhone | Vika | ⬜ | | |
-| 16 | Insights tab (`InsightsCalculator`, chart, streak, Mood & Weather card) | Lena | ⬜ | | |
+| 16 | Insights tab (7/30-day averages, chart, streak, tag podium, Mood & Weather card) | Lena | ✅ | [#4](https://github.com/kse-guys/se250-project/pull/4) | [Plan](lena/PLAN.md) · [Test results](lena/AGENT_WORKLOG.md) |
 | 17 | App shell (`AppDependencies`, replace placeholders) | Lena | ⬜ | | Olesia already wired the Log tab and the placeholders (ADRs 009, 014) |
 | 18 | App-wide leak check, persistence UI tests | Alla | ⬜ | | |
 | 19 | Slides: 2–3 per member; deck merge | Everyone / Lena | 🟡 | | Alla's slides are done: a title slide (project and team), the data layer architecture, one technical decision (the concurrency race our test caught) and a whole-app tests slide. The tests slide has placeholders for History, Insights, Settings, the final test count and coverage. Content draft: `docs/koalla05/SLIDES.md` |
