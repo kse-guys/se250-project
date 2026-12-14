@@ -25,7 +25,7 @@ If Lena has too much open work, Settings or the README can move to Alla, whose d
   - [Mood & Weather card on Insights](docs/olesia/requests/2026-12-13-insights-weather-entry.md)
   - [Presentation demo data](docs/olesia/requests/2026-12-13-presentation-demo-data.md)
 - **Data contract:** `MoodRepository` ([ADR 004](docs/koalla05/adr/004_repository_api.md)). Read through `entriesPublisher`; write with `add`, `update`, `delete`, `deleteAll`. Use `MockMoodRepository` in view model tests.
-- **Tab wiring.** Log and Insights use the shared repository. Insights opens Mood & Weather through the injected factory and keeps the `insights.moodWeather` identifier. History and Settings still open placeholders. History can use `makeEntryForm` (`(EntryFormMode, @escaping () -> Void) -> UIViewController`) from `SceneDelegate.makeTabBarController` to open an entry for editing. [Insights plan](docs/lena/PLAN.md)
+- **Tab wiring.** Log, History and Insights use the shared repository. History opens an entry for editing through the injected `makeEntryForm` (`(EntryFormMode, @escaping () -> Void) -> UIViewController`). Insights opens Mood & Weather through the injected factory and keeps the `insights.moodWeather` identifier. Settings still opens a placeholder. [Insights plan](docs/lena/PLAN.md) · [History plan](docs/vika/PLAN.md)
 - **Decisions** are recorded as ADRs in your own folder: `docs/<name>/adr/`.
 
 ## Run
