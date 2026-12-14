@@ -27,6 +27,8 @@ nonisolated final class OpenMeteoWeatherService: WeatherService {
         self.session = session
     }
 
+    deinit { Lifecycle.logDeinit(self) }
+
     func currentWeather(at coordinate: Coordinate) -> AnyPublisher<WeatherSnapshot, WeatherError> {
         session.dataTaskPublisher(for: Self.requestURL(for: coordinate))
             .mapError { WeatherError.network($0.localizedDescription) }

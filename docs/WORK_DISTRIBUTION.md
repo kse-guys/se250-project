@@ -55,7 +55,7 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 15 | History UI tests; bug bash on a real iPhone | Vika | 🟡 | [#5](https://github.com/kse-guys/se250-project/pull/5) | History unit, controller and UI tests are done (with #14). The bug bash on a real iPhone is still to do: [checklist](vika/BUG_BASH.md). Stretch: the mood calendar in History is on branch `vika/calendar` ([ADR 003](vika/adr/003_mood_calendar.md)) |
 | 16 | Insights tab (7/30-day averages, chart, streak, tag podium, Mood & Weather card) | Lena | ✅ | [#4](https://github.com/kse-guys/se250-project/pull/4) | [Plan](lena/PLAN.md) · [Test results](lena/AGENT_WORKLOG.md) |
 | 17 | App shell (shared repository wiring, recovery notice, cross-tab integration) | Lena | 🟡 | | Reuses the History wiring from PR #5. Settings wiring belongs to #10. [Plan](lena/PLAN.md) |
-| 18 | App-wide leak check, persistence UI tests | Alla | ⬜ | | |
+| 18 | App-wide leak check, persistence UI tests | Alla | 🟡 | [#9](https://github.com/kse-guys/se250-project/pull/9) | Deallocation tests for every screen, `heap` run over every flow, and a relaunch UI test: [LEAK_CHECK](koalla05/LEAK_CHECK.md). Left: the Memory Graph screenshot from Xcode |
 | 19 | Slides: 2–3 per member; deck merge | Everyone / Lena | 🟡 | | Alla's slides are done: a title slide (project and team), the data layer architecture, one technical decision (the concurrency race our test caught) and a whole-app tests slide. The tests slide has placeholders for History, Insights, Settings, the final test count and coverage. Content draft: `docs/koalla05/SLIDES.md` |
 | 20 | README | Lena | ⬜ | | |
 | 21 | Work distribution report | Alla | ⬜ | | Built from this file and the PR list |
