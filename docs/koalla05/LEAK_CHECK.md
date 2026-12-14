@@ -70,8 +70,8 @@ Product ▸ Profile ▸ Leaks, then repeat the flows. The goal is a green track 
 | Log a mood (tab root: Today) | Member 2 | ✅ `TodayViewModelTests`, `TodayViewControllerTests`, `JarViewTests` (VM, VC, container) | n/a (tab root) | n/a (tab root) | ☐ 1 instance | CLI (`heap`, see below): ✅ 1 `TodayViewController`, 1 `TodayViewModel` |
 | Entry form: new and edit (presented) | Member 2 | ✅ `EntryFormViewControllerTests.testFormIsDeallocatedAfterDismissal`, `testFactoryFormIsDeallocated` (VC, VM, and the form's `view`), `LogMoodViewModelTests` | ✅ by test | ✅ by test | ☐ 0 after close | CLI (`heap`, see below): ✅ 0 `EntryFormViewController`, 0 `LogMoodViewModel` after 5 open/close and 3 saves. Haptics generators are tied to the form's view; a weak reference to the view becomes nil after the navigation controller is released, so there is no cycle |
 | Mood & Weather (pushed from Insights) | Member 2 | ✅ `MoodWeatherViewModelTests`, `MoodWeatherViewControllerTests`, `WeatherComponentsTests` | ✅ by test | ✅ by test | ☐ 0 after close | CLI (`heap`, see below): ✅ 0 `MoodWeatherViewController`, 0 `MoodWeatherViewModel` after 3 push/pop |
-| History list, search, filter (tab root) | Member 3 | ☐ VM | n/a | n/a | ☐ 1 instance | |
-| Delete an entry (swipe) | Member 3 | — | — | — | ☐ no leftover cells | |
+| History list, search, filter (tab root) | Member 3 | ✅ `HistoryViewModelTests.testViewModelIsDeallocatedWhilePublishersAreStillAlive`, `HistoryViewControllerTests.testControllerAndViewModelAreDeallocated` | n/a (tab root) | n/a (tab root) | ☐ 1 instance | The edit form opened from History is the same factory form as Log, covered by its row |
+| Delete an entry (swipe) | Member 3 | ✅ deletes run inside the VM test above; the swipe handler captures `[weak self]` | — | — | ☐ no leftover cells | |
 | Insights (tab root) | Member 4 | ☐ VM | n/a | n/a | ☐ 1 instance | |
 | Settings (pushed/presented) | Member 4 | ☐ VM ☐ VC | ☐ | ☐ | ☐ 0 after close | |
 | Data layer: repositories, weather provider | Member 1 | ✅ | — | — | ☐ 1 instance each | `LeakCheckingTests` |

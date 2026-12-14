@@ -77,8 +77,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                                  motion: motion, motionManager: motionManager, haptics: haptics,
                                  appearanceStore: appearanceStore, dayChanges: dayChanges)
             } else if tab.id == "nav.history" {
-                // Member 3: pass `makeEntryForm` into HistoryViewController's init.
-                root = PlaceholderViewController(title: tab.title)
+                // Member 3: History edits entries through the shared form factory (ADR 009).
+                let viewModel = HistoryViewModel(repository: services.repository, dayChanges: dayChanges)
+                root = HistoryViewController(viewModel: viewModel, makeEntryForm: makeEntryForm)
             } else if tab.id == "nav.insights" {
                 let viewModel = InsightsViewModel(repository: services.repository, dayChanges: dayChanges)
                 root = InsightsViewController(viewModel: viewModel, makeMoodWeather: makeMoodWeather)
