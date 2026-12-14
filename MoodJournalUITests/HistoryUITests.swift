@@ -64,17 +64,15 @@ final class HistoryUITests: MoodJournalUITestCase {
 
     func testTagFilterShowsOnlyEntriesWithTheTag() {
         let app = launchApp(seed: true)
-        openTab(app, "nav.history")
-        waitForExistence(firstEntry(app))
+        openHistory(app)
 
-        // The first tap can arrive while the list is still settling, so retry until the menu opens.
+        waitUntilHittable(firstEntry(app))
         let work = app.buttons["Work"]
-        for _ in 0..<3 where !work.exists {
-            tap(app, "history.filter")
-            _ = work.waitForExistence(timeout: 3)
-        }
-        waitForExistence(work)
+        tapSystemControl({ element(app, "history.filter").tap() }, until: { work.exists })
         work.tap()
+        // The menu stays open for more tags; close it with a tap on the empty left of the navigation bar.
+        tapSystemControl({ app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.1)).tap() },
+                         until: { !work.exists })
 
         let filter = element(app, "history.filter")
         let predicate = NSPredicate(format: "value == %@", "Work")
@@ -124,15 +122,35 @@ final class HistoryUITests: MoodJournalUITestCase {
         return app
     }
 
-    /// At accessibility text sizes the first tap on the tab bar can be swallowed while the app
-    /// settles, so tap again until the tab is really selected.
+    /// Opens History once the app is ready (Today's jar is on screen).
     private func openHistory(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        waitUntilHittable(element(app, "today.jar"), file: file, line: line)
         let tab = element(app, "nav.history")
-        for _ in 0..<3 where !tab.isSelected {
-            openTab(app, "nav.history", file: file, line: line)
-            _ = tab.wait(for: \.isSelected, toEqual: true, timeout: 3)
+        tapSystemControl({ tab.tap() }, until: { tab.isSelected }, file: file, line: line)
+    }
+
+    /// Taps a **system** control (the tab bar, a bar-button menu or its dimming view) until `done`
+    /// holds, at most three times, waiting 3 s after each tap.
+    ///
+    /// Why a retry: on iOS 26 a synthesized tap on the glass tab bar or on a menu is sometimes
+    /// dropped while that control is still animating, even after the screen is ready. The failure
+    /// hierarchy then shows the tab still unselected or the menu still open, with no app code
+    /// involved, and a human tap works. Taps on the app's own controls (rows, form buttons) are
+    /// never retried, so a bug in History still fails the test.
+    private func tapSystemControl(_ tap: () -> Void, until done: @escaping () -> Bool,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        let condition = NSPredicate { _, _ in done() }
+        for _ in 0..<3 where !done() {
+            tap()
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: condition, object: nil)], timeout: 3)
         }
-        XCTAssertTrue(tab.isSelected, "History tab did not open", file: file, line: line)
+        XCTAssertTrue(done(), "The system control did not respond to three taps", file: file, line: line)
+    }
+
+    private func waitUntilHittable(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        waitForExistence(target, file: file, line: line)
+        XCTAssertTrue(target.wait(for: \.isHittable, toEqual: true, timeout: Self.timeout),
+                      "\(target) never became hittable", file: file, line: line)
     }
 
     private func entries(_ app: XCUIApplication) -> XCUIElementQuery {

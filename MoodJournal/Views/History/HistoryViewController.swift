@@ -20,6 +20,7 @@ final class HistoryViewController: UIViewController {
     private let statusImage = UIImageView()
     private let statusTitle = UILabel()
     private let statusMessage = UILabel()
+    private lazy var clearFiltersButton = makeClearFiltersButton()
 
     /// The entries and week titles of the last snapshot, so cells and headers can be configured
     /// from ids, and an edited entry can be reconfigured in place.
@@ -53,7 +54,7 @@ final class HistoryViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         // An error that arrived while another screen covered History is shown now.
-        presentErrorIfNeeded(viewModel.state.errorMessage)
+        presentErrorIfNeeded(viewModel.state.deleteErrorMessage)
     }
 
     // MARK: - Building
@@ -126,16 +127,34 @@ final class HistoryViewController: UIViewController {
         statusView.alignment = .center
         statusView.spacing = 8
         statusView.translatesAutoresizingMaskIntoConstraints = false
-        [loadingIndicator, statusImage, statusTitle, statusMessage].forEach(statusView.addArrangedSubview)
+        [loadingIndicator, statusImage, statusTitle, statusMessage, clearFiltersButton]
+            .forEach(statusView.addArrangedSubview)
+        statusView.setCustomSpacing(16, after: statusMessage)
 
-        let background = UIView()
-        background.addSubview(statusView)
+        // Over the table, not its background view, so the Clear Filters button receives taps.
+        // It is hidden whenever the list has rows, so it never blocks the table.
+        view.addSubview(statusView)
         NSLayoutConstraint.activate([
-            statusView.centerYAnchor.constraint(equalTo: background.safeAreaLayoutGuide.centerYAnchor),
-            statusView.leadingAnchor.constraint(equalTo: background.readableContentGuide.leadingAnchor),
-            statusView.trailingAnchor.constraint(equalTo: background.readableContentGuide.trailingAnchor)
+            statusView.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+            statusView.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
+            statusView.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor)
         ])
-        tableView.backgroundView = background
+    }
+
+    private func makeClearFiltersButton() -> UIButton {
+        var configuration = UIButton.Configuration.bordered()
+        configuration.title = "Clear Filters"
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.clearFilters()
+        })
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.accessibilityIdentifier = "history.clearFilters"
+        return button
+    }
+
+    private func clearFilters() {
+        searchController.searchBar.text = ""
+        viewModel.clearFilters()
     }
 
     // MARK: - Rendering
@@ -152,7 +171,8 @@ final class HistoryViewController: UIViewController {
             apply([])
         case .noMatches:
             showStatus(symbol: "magnifyingglass", title: "No matching entries",
-                       message: "Try another word or clear the tag filter.", id: "history.noMatches")
+                       message: Self.noMatchesMessage(query: state.searchQuery, tags: state.selectedTags),
+                       id: "history.noMatches", showsClearFilters: true)
             apply([])
         case .readFailed(let message):
             showStatus(symbol: "exclamationmark.triangle", title: "History unavailable", message: message,
@@ -163,12 +183,27 @@ final class HistoryViewController: UIViewController {
             loadingIndicator.stopAnimating()
             apply(weeks)
         }
-        presentErrorIfNeeded(state.errorMessage)
+        presentErrorIfNeeded(state.deleteErrorMessage)
+    }
+
+    /// Says what is filtering the list, so the user knows what to change.
+    static func noMatchesMessage(query: String, tags: Set<MoodTag>) -> String {
+        let tagNames = MoodTag.allCases.filter(tags.contains).map(\.title)
+        let tagText = tagNames.count == 1
+            ? "the tag \(tagNames[0])"
+            : "all of the tags " + ListFormatter.localizedString(byJoining: tagNames)
+        switch (query.isEmpty, tagNames.isEmpty) {
+        case (false, true): return "No entries match “\(query)”. Try another word."
+        case (true, false): return "No entries have \(tagText)."
+        case (false, false): return "No entries with \(tagText) match “\(query)”."
+        case (true, true): return "Try another word or another tag."
+        }
     }
 
     private func showStatus(loading: Bool = false, symbol: String? = nil, title: String? = nil,
-                            message: String? = nil, id: String? = nil) {
+                            message: String? = nil, id: String? = nil, showsClearFilters: Bool = false) {
         statusView.isHidden = false
+        clearFiltersButton.isHidden = !showsClearFilters
         loadingIndicator.isHidden = !loading
         if loading { loadingIndicator.startAnimating() } else { loadingIndicator.stopAnimating() }
         statusImage.image = symbol.flatMap { UIImage(systemName: $0) }
@@ -209,9 +244,11 @@ final class HistoryViewController: UIViewController {
         guard selected != renderedTags else { return }
         renderedTags = selected
         let tagActions = MoodTag.allCases.map { tag in
+            // Stays open, so several tags can be picked in one go.
             UIAction(
                 title: tag.title,
                 image: UIImage(systemName: tag.symbolName),
+                attributes: .keepsMenuPresented,
                 state: selected.contains(tag) ? .on : .off
             ) { [weak self] _ in self?.viewModel.toggleTag(tag) }
         }
@@ -221,7 +258,8 @@ final class HistoryViewController: UIViewController {
             attributes: selected.isEmpty ? .disabled : []
         ) { [weak self] _ in self?.viewModel.clearTags() }
         filterButton.menu = UIMenu(
-            title: "Show entries tagged",
+            // Tags narrow the list (ADR 002), so the menu says "all".
+            title: "Show entries with all selected tags",
             children: [UIMenu(options: .displayInline, children: tagActions), showAll]
         )
         filterButton.image = UIImage(
@@ -257,7 +295,7 @@ final class HistoryViewController: UIViewController {
         let alert = UIAlertController(title: "Couldn't Delete", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
             self?.isShowingError = false
-            self?.viewModel.dismissError()
+            self?.viewModel.dismissDeleteError()
         })
         presenter.present(alert, animated: true)
     }
@@ -278,12 +316,14 @@ extension HistoryViewController: UITableViewDelegate {
     ) -> UISwipeActionsConfiguration? {
         guard let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
         let delete = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
-            self?.viewModel.delete(id)
-            completion(true)
+            // Reports the repository's real result: on failure the row slides back and the alert shows.
+            guard let self else { return completion(false) }
+            viewModel.delete(id, completion: completion)
         }
         delete.image = UIImage(systemName: "trash")
         let configuration = UISwipeActionsConfiguration(actions: [delete])
-        configuration.performsFirstActionWithFullSwipe = true
+        // A long swipe while scrolling must not delete a journal entry: Delete needs its own tap.
+        configuration.performsFirstActionWithFullSwipe = false
         return configuration
     }
 }

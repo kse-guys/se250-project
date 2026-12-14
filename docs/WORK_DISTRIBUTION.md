@@ -51,8 +51,8 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 11 | Mood & Weather screen (stretch), opened from Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-mood-weather-design.md`, ADRs 014–016 |
 | 12 | Tab placeholders (History, Insights with the Mood & Weather card, Settings) | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Members replace their own placeholder |
 | 13 | Dark Mode / Dynamic Type / VoiceOver pass | Olesia | ⬜ | | Log, entry form and the Mood & Weather empty state audited (`performAccessibilityAudit`); Mood & Weather with data and other screens after merge |
-| 14 | History tab (by week, delete, search, tag filter, edit via `makeEntryForm`) | Vika | ✅ | _add PR link_ | [Plan](vika/PLAN.md) · ADRs in `docs/vika/adr` · [Worklog](vika/AGENT_WORKLOG.md) |
-| 15 | History UI tests; bug bash on a real iPhone | Vika | 🟡 | _add PR link_ | History unit, controller and UI tests are done (with #14). The bug bash on a real iPhone is still to do: [checklist](vika/BUG_BASH.md) |
+| 14 | History tab (by week, delete, search, tag filter, edit via `makeEntryForm`) | Vika | ✅ | [#5](https://github.com/kse-guys/se250-project/pull/5) | [Plan](vika/PLAN.md) · ADRs in `docs/vika/adr` · [Worklog](vika/AGENT_WORKLOG.md) |
+| 15 | History UI tests; bug bash on a real iPhone | Vika | 🟡 | [#5](https://github.com/kse-guys/se250-project/pull/5) | History unit, controller and UI tests are done (with #14). The bug bash on a real iPhone is still to do: [checklist](vika/BUG_BASH.md) |
 | 16 | Insights tab (7/30-day averages, chart, streak, tag podium, Mood & Weather card) | Lena | ✅ | [#4](https://github.com/kse-guys/se250-project/pull/4) | [Plan](lena/PLAN.md) · [Test results](lena/AGENT_WORKLOG.md) |
 | 17 | App shell (`AppDependencies`, replace placeholders) | Lena | ⬜ | | Olesia already wired the Log tab and the placeholders (ADRs 009, 014) |
 | 18 | App-wide leak check, persistence UI tests | Alla | ⬜ | | |

@@ -83,10 +83,19 @@ final class HistoryViewControllerTests: XCTestCase {
         try element("history.table")
     }
 
+    /// The status overlay: the stack that holds the spinner, title, message and Clear Filters.
+    private func statusView() throws -> UIStackView {
+        let spinner: UIActivityIndicatorView = try element("history.loading")
+        return try XCTUnwrap(spinner.superview as? UIStackView)
+    }
+
     private func statusTitle() throws -> UILabel {
-        let table = try table()
-        let labels = subviews(of: try XCTUnwrap(table.backgroundView)).compactMap { $0 as? UILabel }
+        let labels = try statusView().arrangedSubviews.compactMap { $0 as? UILabel }
         return try XCTUnwrap(labels.first { $0.accessibilityTraits.contains(.header) })
+    }
+
+    private func statusTexts() throws -> [String] {
+        try statusView().arrangedSubviews.compactMap { ($0 as? UILabel)?.text }
     }
 
     // MARK: - States
@@ -112,8 +121,8 @@ final class HistoryViewControllerTests: XCTestCase {
 
         let title = try statusTitle()
         XCTAssertEqual(title.accessibilityIdentifier, "history.error")
-        let messages = subviews(of: try XCTUnwrap(try table().backgroundView)).compactMap { ($0 as? UILabel)?.text }
-        XCTAssertTrue(messages.contains(RepositoryError.readFailed("disk error").localizedDescription))
+        XCTAssertTrue(try statusTexts().contains(RepositoryError.readFailed("disk error").localizedDescription))
+        XCTAssertTrue(try element("history.clearFilters", as: UIButton.self).isHidden)
     }
 
     func testWeeksBecomeSectionsWithTitlesAndTheStatusIsHidden() throws {
@@ -126,7 +135,7 @@ final class HistoryViewControllerTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows(inSection: 1), 1)
         XCTAssertEqual(table.dataSource?.tableView?(table, titleForHeaderInSection: 0), "This week")
         XCTAssertEqual(table.dataSource?.tableView?(table, titleForHeaderInSection: 1), "Last week")
-        XCTAssertTrue(try XCTUnwrap(table.backgroundView?.subviews.first).isHidden)
+        XCTAssertTrue(try statusView().isHidden)
     }
 
     func testCellIsOneVoiceOverElementWithMoodDateTagsAndNote() throws {
@@ -168,11 +177,42 @@ final class HistoryViewControllerTests: XCTestCase {
         sut.updateSearchResults(for: search)
 
         XCTAssertEqual(try statusTitle().accessibilityIdentifier, "history.noMatches")
+        XCTAssertTrue(try statusTexts().contains("No entries match “exam”. Try another word."))
         XCTAssertEqual(try table().numberOfSections, 0)
 
         search.searchBar.text = ""
         sut.updateSearchResults(for: search)
         XCTAssertEqual(try table().numberOfSections, 1)
+    }
+
+    func testNoMatchesMessageSaysWhatIsFiltering() {
+        XCTAssertEqual(HistoryViewController.noMatchesMessage(query: "run", tags: []),
+                       "No entries match “run”. Try another word.")
+        XCTAssertEqual(HistoryViewController.noMatchesMessage(query: "", tags: [.work]),
+                       "No entries have the tag Work.")
+        XCTAssertEqual(HistoryViewController.noMatchesMessage(query: "", tags: [.study, .sleep]),
+                       "No entries have all of the tags Sleep and Study.")
+        XCTAssertEqual(HistoryViewController.noMatchesMessage(query: "run", tags: [.work]),
+                       "No entries with the tag Work match “run”.")
+    }
+
+    func testClearFiltersButtonResetsTheSearchBarAndTheTags() throws {
+        makeSUT(entries: [Fixtures.entry(tags: [.sport], note: "Run")])
+        try showSUT()
+        let search = try XCTUnwrap(sut.navigationItem.searchController)
+        viewModel.toggleTag(.work)
+        search.searchBar.text = "run"
+        sut.updateSearchResults(for: search)
+        let clear: UIButton = try element("history.clearFilters")
+        XCTAssertFalse(clear.isHidden)
+        XCTAssertTrue(try statusTexts().contains("No entries with the tag Work match “run”."))
+
+        clear.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(search.searchBar.text, "")
+        XCTAssertEqual(viewModel.state.selectedTags, [])
+        XCTAssertEqual(try table().numberOfSections, 1)
+        XCTAssertTrue(try statusView().isHidden)
     }
 
     // MARK: - Actions
@@ -212,11 +252,14 @@ final class HistoryViewControllerTests: XCTestCase {
         let actions = try XCTUnwrap(
             table.delegate?.tableView?(table, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: 1, section: 0))
         )
+        XCTAssertFalse(actions.performsFirstActionWithFullSwipe, "A full swipe must not delete by itself")
         let delete = try XCTUnwrap(actions.actions.first)
         XCTAssertEqual(delete.title, "Delete")
         XCTAssertEqual(delete.style, .destructive)
-        delete.handler(delete, UIView()) { _ in }
+        var reported: Bool?
+        delete.handler(delete, UIView()) { reported = $0 }
 
+        XCTAssertEqual(reported, true)
         XCTAssertEqual(repository.deletedIDs, [remove.id])
         XCTAssertEqual(table.numberOfRows(inSection: 0), 1)
     }
@@ -230,7 +273,9 @@ final class HistoryViewControllerTests: XCTestCase {
         let actions = try XCTUnwrap(
             table.delegate?.tableView?(table, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: 0, section: 0))
         )
-        actions.actions[0].handler(actions.actions[0], UIView()) { _ in }
+        var reported: Bool?
+        actions.actions[0].handler(actions.actions[0], UIView()) { reported = $0 }
+        XCTAssertEqual(reported, false, "The row slides back because the entry is still there")
 
         waitUntil { sut.presentedViewController is UIAlertController }
         let alert = try XCTUnwrap(sut.presentedViewController as? UIAlertController)
@@ -247,8 +292,10 @@ final class HistoryViewControllerTests: XCTestCase {
         XCTAssertEqual(button.accessibilityValue, "All entries")
 
         // The menu's actions call the view model; select through it, as the menu would.
+        XCTAssertEqual(button.menu?.title, "Show entries with all selected tags")
         let tagMenu = try XCTUnwrap(button.menu?.children.first as? UIMenu)
         XCTAssertEqual(tagMenu.children.map(\.title), MoodTag.allCases.map(\.title))
+        XCTAssertTrue(tagMenu.children.allSatisfy { ($0 as? UIAction)?.attributes.contains(.keepsMenuPresented) == true })
         viewModel.toggleTag(.work)
 
         let updated = try XCTUnwrap(button.menu?.children.first as? UIMenu)

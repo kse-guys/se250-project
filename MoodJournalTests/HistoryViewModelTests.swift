@@ -226,6 +226,22 @@ final class HistoryViewModelTests: XCTestCase {
         XCTAssertEqual(weeks(viewModel).flatMap(\.entries).map(\.tags), [[.sport]])
     }
 
+    func testClearFiltersResetsSearchAndTagsAndReportsTheAppliedQuery() {
+        let work = Fixtures.entry(tags: [.work], note: "Meetings")
+        let sport = Fixtures.entry(daysAgo: 1, tags: [.sport], note: "Run")
+        let viewModel = makeViewModel(MockMoodRepository(entries: [work, sport]))
+        viewModel.toggleTag(.work)
+        viewModel.setSearchText("  run ")
+        XCTAssertEqual(viewModel.state.content, .noMatches)
+        XCTAssertEqual(viewModel.state.searchQuery, "run")
+
+        viewModel.clearFilters()
+
+        XCTAssertEqual(viewModel.state.searchQuery, "")
+        XCTAssertEqual(viewModel.state.selectedTags, [])
+        XCTAssertEqual(weeks(viewModel).flatMap(\.entries), [work, sport])
+    }
+
     // MARK: - Delete
 
     func testDeleteCallsTheRepositoryAndTheListFollows() {
@@ -235,11 +251,13 @@ final class HistoryViewModelTests: XCTestCase {
         repository.echoesWrites = true
         let viewModel = makeViewModel(repository)
 
-        viewModel.delete(remove.id)
+        var result: Bool?
+        viewModel.delete(remove.id) { result = $0 }
 
+        XCTAssertEqual(result, true)
         XCTAssertEqual(repository.deletedIDs, [remove.id])
         XCTAssertEqual(weeks(viewModel).flatMap(\.entries), [keep])
-        XCTAssertNil(viewModel.state.errorMessage)
+        XCTAssertNil(viewModel.state.deleteErrorMessage)
     }
 
     func testFailedDeleteShowsTheErrorAndKeepsTheEntry() {
@@ -249,13 +267,15 @@ final class HistoryViewModelTests: XCTestCase {
         repository.nextResult = .failure(.writeFailed("disk full"))
         let viewModel = makeViewModel(repository)
 
-        viewModel.delete(entry.id)
+        var result: Bool?
+        viewModel.delete(entry.id) { result = $0 }
 
-        XCTAssertEqual(viewModel.state.errorMessage, RepositoryError.writeFailed("disk full").localizedDescription)
+        XCTAssertEqual(result, false, "The swipe action is told the entry is still there")
+        XCTAssertEqual(viewModel.state.deleteErrorMessage, RepositoryError.writeFailed("disk full").localizedDescription)
         XCTAssertEqual(weeks(viewModel).flatMap(\.entries), [entry])
 
-        viewModel.dismissError()
-        XCTAssertNil(viewModel.state.errorMessage)
+        viewModel.dismissDeleteError()
+        XCTAssertNil(viewModel.state.deleteErrorMessage)
 
         // The failed attempt is not left "in flight": a retry reaches the repository.
         repository.nextResult = .success(())
@@ -270,9 +290,11 @@ final class HistoryViewModelTests: XCTestCase {
         repository.nextResult = .failure(.notFound(entry.id))
         let viewModel = makeViewModel(repository)
 
-        viewModel.delete(entry.id)
+        var result: Bool?
+        viewModel.delete(entry.id) { result = $0 }
 
-        XCTAssertNil(viewModel.state.errorMessage)
+        XCTAssertNil(viewModel.state.deleteErrorMessage)
+        XCTAssertEqual(result, true)
     }
 
     // MARK: - Memory

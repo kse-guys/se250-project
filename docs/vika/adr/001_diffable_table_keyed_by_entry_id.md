@@ -29,6 +29,11 @@ History shows every entry, grouped by week, and changes whenever the repository 
 - The first snapshot is applied without animation; later ones animate.
 - The view model groups and filters; the controller only turns weeks into a snapshot (no business logic in the view).
 
+## Deleting (review on PR #5)
+
+- A full swipe does **not** delete: `performsFirstActionWithFullSwipe = false`, so a long swipe while scrolling cannot remove a journal entry; Delete needs its own tap. An undo banner was considered and left out as more state for little gain.
+- The swipe action's completion gets the repository's real result through `HistoryViewModel.delete(_:completion:)`. The repository publishes the shorter list before it reports success (ADR 004), so the row is already gone when UIKit hears `true`; on a failure it hears `false`, the row slides back and the alert explains why.
+
 ## Consequences
 
 - Edits made in the form update the row in place; deletes animate away.

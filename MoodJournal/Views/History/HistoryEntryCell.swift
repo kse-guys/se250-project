@@ -57,7 +57,9 @@ final class HistoryEntryCell: UITableViewCell {
     func configure(with entry: MoodEntry) {
         ball.mood = entry.mood
         moodLabel.text = entry.mood.title
-        dateLabel.text = entry.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).hour().minute())
+        // The week is in the section header, so the weekday and time are enough here;
+        // VoiceOver still reads the full date.
+        dateLabel.text = entry.date.formatted(.dateTime.weekday(.wide).hour().minute())
 
         let tags = MoodTag.allCases.filter(entry.tags.contains)
         tagsLabel.attributedText = Self.tagsText(tags)

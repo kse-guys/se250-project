@@ -35,11 +35,13 @@ MoodRepository (Alla)
 ```swift
 var snapshot = NSDiffableDataSourceSnapshot<Date, MoodEntry.ID>()   // week start → entry ids
 ...
-let edited = entries.values.filter { entriesByID[$0.id].map { old in old != $0 } ?? false }
+let edited = entries.values.filter { entry in entriesByID[entry.id].map { $0 != entry } ?? false }
 snapshot.reconfigureItems(edited.map(\.id))                         // same id, new content
-dataSource.apply(snapshot, animatingDifferences: hasAppliedSnapshot)
+let animate = hasAppliedSnapshot && view.window != nil && !UIAccessibility.isReduceMotionEnabled
+dataSource.apply(snapshot, animatingDifferences: animate)           // no animation off screen or with Reduce Motion
 ```
 
+- The first snapshot, a screen that is not visible and Reduce Motion all skip the animation.
 - Items are **ids**, not whole entries: an edited entry keeps its row and is reconfigured in place instead of disappearing and reappearing.
 - Search goes through Combine's `debounce` (300 ms); the debounce is injected, so tests check the rules without waiting.
 - Memory: `[weak self]` in every `sink` and swipe handler; `assertDeallocated` proves the view model and controller are released.
@@ -55,11 +57,11 @@ dataSource.apply(snapshot, animatingDifferences: hasAppliedSnapshot)
 
 | Suite | Tests | What it checks |
 | --- | --- | --- |
-| `HistoryViewModelTests` | 17 | loading, read error, week grouping and titles, first weekday, day change, search rules, debounce, tag filter, delete success/failure/notFound, deallocation |
-| `HistoryViewControllerTests` | 12 | states, sections and titles, VoiceOver label, edit in place, tap opens `.edit(entry)`, swipe delete, error alert, filter menu, deallocation |
+| `HistoryViewModelTests` | 18 | loading, read error, week grouping and titles, first weekday, day change, search rules, debounce, tag filter, delete success/failure/notFound, deallocation |
+| `HistoryViewControllerTests` | 14 | states, "no matches" text and Clear Filters, sections and titles, VoiceOver label, edit in place, tap opens `.edit(entry)`, swipe delete, error alert, filter menu, deallocation |
 | `HistoryUITests` | 6 | log → History → edit; swipe delete survives relaunch; search and "no matches"; tag filter with demo data; Dark Mode + largest text; accessibility audit |
 
-- Coverage of the History files: _fill in from the CI report_.
+- Coverage (local run, 2026-12-14): `HistoryViewModel` 97%, `HistoryViewController` 97%, `HistoryEntryCell` 100%; the whole app target 97.7%. Replace with the final CI numbers.
 - The accessibility audit caught a clipped search placeholder at the largest text size; fixed by shortening it and moving the description into the VoiceOver hint.
 
-**Say:** "Most History logic is in the view model, so 17 fast unit tests cover it without a simulator UI."
+**Say:** "Most History logic is in the view model, so 18 fast unit tests cover it without a simulator UI."

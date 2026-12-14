@@ -25,9 +25,11 @@ struct HistoryState: Equatable {
     }
 
     var content: Content = .loading
+    /// The search text in effect (after the debounce, trimmed), so `noMatches` can say what to clear.
+    var searchQuery = ""
     var selectedTags: Set<MoodTag> = []
-    /// Set when a delete fails; cleared with `dismissError()`.
-    var errorMessage: String?
+    /// Set when a delete fails; cleared with `dismissDeleteError()`.
+    var deleteErrorMessage: String?
 }
 
 /// State of the History tab (Vika's ADR 001 and 002): the journal grouped by week, filtered by
@@ -110,26 +112,38 @@ final class HistoryViewModel {
         setTags([])
     }
 
-    /// Deletes an entry. The list updates through `entriesPublisher`; a failure sets `errorMessage`.
-    /// `notFound` means it is already gone (deleted elsewhere), so it is not an error for the user.
-    func delete(_ id: MoodEntry.ID) {
-        guard deletions[id] == nil else { return }
+    /// Clears the search and the tag filter, for the "no matching entries" state.
+    func clearFilters() {
+        searchText.send("")
+        setTags([])
+    }
+
+    /// Deletes an entry. The list updates through `entriesPublisher` (before the repository
+    /// reports success, ADR 004); a failure sets `deleteErrorMessage`. `notFound` means the entry is
+    /// already gone (deleted elsewhere), so it counts as done. `completion` gets `true` once the
+    /// entry is gone and `false` if it is still there, so the swipe action can report the real result.
+    func delete(_ id: MoodEntry.ID, completion: @escaping (Bool) -> Void = { _ in }) {
+        guard deletions[id] == nil else { return completion(false) }
         var finished = false
-        let cancellable = repository.delete(id: id).sink(receiveCompletion: { [weak self] completion in
+        let cancellable = repository.delete(id: id).sink(receiveCompletion: { [weak self] result in
             finished = true
-            guard let self else { return }
-            deletions[id] = nil
-            if case .failure(let error) = completion {
-                if case .notFound = error { return }
-                state.errorMessage = error.localizedDescription
+            self?.deletions[id] = nil
+            switch result {
+            case .finished:
+                completion(true)
+            case .failure(.notFound):
+                completion(true)
+            case .failure(let error):
+                self?.state.deleteErrorMessage = error.localizedDescription
+                completion(false)
             }
         }, receiveValue: { _ in })
         // A repository may finish synchronously (the mock does); keep only work still in flight.
         if !finished { deletions[id] = cancellable }
     }
 
-    func dismissError() {
-        state.errorMessage = nil
+    func dismissDeleteError() {
+        state.deleteErrorMessage = nil
     }
 
     // MARK: - Rules
@@ -156,6 +170,7 @@ final class HistoryViewModel {
 
     private func apply(entries: [MoodEntry], outcome: LoadOutcome, query: String, tags: Set<MoodTag>) {
         var next = state
+        next.searchQuery = query
         next.selectedTags = tags
         if case .readFailed(let message) = outcome {
             next.content = .readFailed(RepositoryError.readFailed(message).localizedDescription)
