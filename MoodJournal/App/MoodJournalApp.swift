@@ -1,7 +1,8 @@
 import UIKit
+import UserNotifications
 
 @main
-final class MoodJournalApp: UIResponder, UIApplicationDelegate {
+final class MoodJournalApp: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Created on first use and then shared by every scene (see `AppServices`).
     private(set) lazy var services = AppServices.make()
     private var didShowRecoveryNotice = false
@@ -16,7 +17,14 @@ final class MoodJournalApp: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        true
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        notification.request.identifier == UserNotificationScheduler.identifier ? [.banner, .list, .sound] : []
     }
 
     func application(

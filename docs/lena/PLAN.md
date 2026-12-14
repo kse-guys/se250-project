@@ -55,13 +55,16 @@ The [Insights averaging decision](adr/001_insights_averaging.md) explains how th
 
 ### 4. Implement Settings · stretch, #10
 
-The fourth tab already exists. Start with the reminder, then add the data actions and theme picker described in [Olesia's handover](../olesia/requests/2026-12-13-settings-handover.md). Her [Settings plan, S2–S8](../olesia/PLAN-settings.md) contains the proposed interfaces, identifiers and test cases.
+The fourth tab covers the daily reminder and the two journal actions. The [Settings handover](../olesia/requests/2026-12-13-settings-handover.md) provides the screen design and notification behavior.
 
-- [ ] Replace the Settings placeholder and connect the screen to `nav.settings` in `SceneDelegate`. Inject the shared repository and the reminder scheduler into `SettingsViewModel`. Ask for permission when the user enables reminders, schedule a single repeating notification at the selected local time, and refresh the switch when returning from system Settings.
-- [ ] Confirm destructive actions before deleting entries or replacing them with demo data. Use the shared repository, prevent overlapping operations and surface failures. Use the existing seed until Alla's presentation dataset is available.
-- [ ] Connect the jar theme picker when a second theme is available. The winter artwork and richer seed data are Alla's deliverables.
+- [x] Replace the Settings placeholder and connect the screen to `nav.settings` in `SceneDelegate`. Inject the shared repository and the reminder scheduler into `SettingsViewModel`. Ask for permission when the user enables reminders, schedule a single repeating notification at the selected local time, and refresh the switch when returning from system Settings.
+- [x] Confirm destructive actions before deleting entries or replacing them with demo data. Use the shared repository, prevent overlapping operations and surface failures. Replace the journal in one write and use the existing seed until Alla's presentation dataset is available. [Journal replacement decision](adr/002_atomic_demo_replacement.md)
 
-**Acceptance criteria.** Selecting `nav.settings` opens the real Settings screen. With a fake scheduler, changing the time replaces the pending reminder, turning it off removes it, and denied permission leaves it off. Cancelling deletion preserves the journal. Confirming deletion clears Log, History and Insights. Test interrupted demo loading and report the actual result. Verify notification delivery on a device or simulator with permission granted.
+**Acceptance criteria**
+
+- Selecting `nav.settings` opens the reminder and journal sections. Enabling the reminder requests permission when needed and schedules one daily notification. Changing the time replaces the request, disabling the reminder cancels it, and denied permission keeps it off. Verify delivery on a device or simulator with permission granted.
+- Confirming **Load demo data** replaces the journal in one write. Cancelling **Delete all data** preserves the journal. Confirming deletion clears Log, History and Insights.
+- A failed replacement preserves the previous entries on disk and in memory. While a journal action is running, a second action is ignored.
 
 ### 5. Prepare the submission · #19–20
 

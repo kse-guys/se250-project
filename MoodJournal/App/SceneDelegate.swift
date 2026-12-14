@@ -62,14 +62,34 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             viewModel: HistoryViewModel(repository: repository, dayChanges: dayChanges),
             makeEntryForm: makeEntryForm
         )
+        let settings = SettingsViewController(
+            viewModel: SettingsViewModel(repository: repository, scheduler: Self.makeNotificationScheduler()) {
+                DemoDataSeeder.makeEntries()
+            },
+            openURL: { UIApplication.shared.open($0) }
+        )
 
         tabBar.viewControllers = [
             makeTab(today, title: "Log", symbol: "square.and.pencil", id: "nav.log", largeTitle: true),
             makeTab(history, title: "History", symbol: "list.bullet", id: "nav.history"),
             makeTab(insights, title: "Insights", symbol: "chart.bar", id: "nav.insights"),
-            makeTab(PlaceholderViewController(title: "Settings"), title: "Settings", symbol: "gearshape", id: "nav.settings")
+            makeTab(settings, title: "Settings", symbol: "gearshape", id: "nav.settings", largeTitle: true)
         ]
         return tabBar
+    }
+
+    private static func makeNotificationScheduler() -> NotificationScheduler {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-uiTestNotifications"), index + 1 < arguments.count {
+            switch arguments[index + 1] {
+            case "granted": return StubNotificationScheduler(granted: true)
+            case "denied": return StubNotificationScheduler(granted: false)
+            default: break
+            }
+        }
+        #endif
+        return UserNotificationScheduler()
     }
 
     private func makeTab(

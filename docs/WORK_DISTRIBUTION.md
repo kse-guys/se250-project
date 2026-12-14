@@ -47,7 +47,7 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 7 | Winter theme for the jar (`MoodContainerView`) | Alla | ⬜ | | Depends on #8 |
 | 8 | Log tab: mood jar, mood picker, entry form (new + edit), animations | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-log-screen-design.md`, ADRs 001–009 |
 | 9 | Mood colours and `MoodBallView`, shared with History and Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Part of #8 |
-| 10 | Settings tab: daily reminder, jar theme picker, load demo data, delete all data | Lena | ⬜ | | [Handover](olesia/requests/2026-12-13-settings-handover.md): design, ADRs 010–013, plan |
+| 10 | Settings tab: daily reminder, load demo data, delete all data | Lena | 🟡 | | Implemented on `lena/settings-and-app-wiring`. [Plan](lena/PLAN.md) |
 | 11 | Mood & Weather screen (stretch), opened from Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-mood-weather-design.md`, ADRs 014–016 |
 | 12 | Tab placeholders (History, Insights with the Mood & Weather card, Settings) | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Members replace their own placeholder |
 | 13 | Dark Mode / Dynamic Type / VoiceOver pass | Olesia | ⬜ | | Log, entry form and the Mood & Weather empty state audited (`performAccessibilityAudit`); Mood & Weather with data and other screens after merge |

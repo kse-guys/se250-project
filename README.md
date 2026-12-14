@@ -25,7 +25,7 @@ If Lena has too much open work, Settings or the README can move to Alla, whose d
   - [Mood & Weather card on Insights](docs/olesia/requests/2026-12-13-insights-weather-entry.md)
   - [Presentation demo data](docs/olesia/requests/2026-12-13-presentation-demo-data.md)
 - **Data contract:** `MoodRepository` ([ADR 004](docs/koalla05/adr/004_repository_api.md)). Read through `entriesPublisher`; write with `add`, `update`, `delete`, `deleteAll`. Use `MockMoodRepository` in view model tests.
-- **Tab wiring.** `SceneDelegate` takes the repository from `AppServices` and passes it to Log, History and Insights. History opens the shared entry form for editing. Insights opens Mood & Weather through the injected factory and keeps the `insights.moodWeather` identifier. Settings still opens a placeholder. [Member 4 plan](docs/lena/PLAN.md) · [History plan](docs/vika/PLAN.md)
+- **Tab wiring.** `SceneDelegate` takes the repository from `AppServices` and passes it to Log, History, Insights and Settings. History opens the shared entry form for editing. Insights opens Mood & Weather through the injected factory and keeps the `insights.moodWeather` identifier. Settings provides a daily reminder and confirmed journal actions for demo data and deletion. [Member 4 plan](docs/lena/PLAN.md) · [History plan](docs/vika/PLAN.md)
 - **Decisions** are recorded as ADRs in your own folder: `docs/<name>/adr/`.
 
 ## Run

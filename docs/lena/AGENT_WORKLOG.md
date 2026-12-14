@@ -71,3 +71,11 @@ Podium tiles and the lowest-average row use the color of their rounded mood scor
 **Implementation.** Updated the branch to `dev` at `6eb9bc5`, which includes PR #5. Its History tab already uses the shared repository, day-change publisher and entry-form factory. Kept History's view model, views and tests as merged. Removed the local `AppDependencies` wrapper and preserved the process-wide recovery notice. Updated the plan, roadmap and Lena's work-distribution row.
 
 **Test coverage.** The existing History suite covers logging, editing, deleting across a relaunch, search, filtering and accessibility. Extended the app-shell UI test to verify that the same record appears in History and Insights, an edit in History updates Log and both Insights averages, and deleting the last record clears all three tabs in the same session.
+
+## 2026-12-14 — Milestone 4, Settings
+
+Implemented the daily reminder and the two confirmed journal actions. The system pending request is the source of truth for reminders. Demo loading uses the existing seeder and one atomic repository replacement. Theme selection is outside this milestone.
+
+Verified that a real repeating reminder delivered a foreground banner on iPhone 17 with iOS 26.5 after granting permission. The temporary delivery probe was removed from the final changes.
+
+The targeted run passed 33 unit tests. The reminder UI scenarios and the cross-tab journal scenario passed in targeted runs after their fixes. The memory-rules script passed. The complete regression run was declined at the simulator permission prompt, so the final suite coverage and Settings deallocation tests are pending.
