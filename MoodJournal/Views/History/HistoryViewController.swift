@@ -4,11 +4,13 @@ import UIKit
 /// The History tab: every entry grouped by week, with search, a tag filter, swipe to delete and
 /// tap to edit (Vika's ADR 001 and 002). The view model groups and filters; this controller turns
 /// the weeks into a diffable snapshot and opens the edit form through the injected factory
-/// (Olesia's ADR 009).
+/// (Olesia's ADR 009). A segmented control switches to the mood calendar (ADR 003).
 final class HistoryViewController: UIViewController {
     private let viewModel: HistoryViewModel
     private let makeEntryForm: EntryFormFactory
+    private let calendarController: MoodCalendarViewController
     private var subscription: AnyCancellable?
+    private let modeControl = UISegmentedControl(items: ["List", "Calendar"])
 
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private lazy var dataSource = makeDataSource()
@@ -30,9 +32,11 @@ final class HistoryViewController: UIViewController {
     private var renderedTags: Set<MoodTag>?
     private var isShowingError = false
 
-    init(viewModel: HistoryViewModel, makeEntryForm: @escaping EntryFormFactory) {
+    init(viewModel: HistoryViewModel, calendarViewModel: MoodCalendarViewModel,
+         makeEntryForm: @escaping EntryFormFactory) {
         self.viewModel = viewModel
         self.makeEntryForm = makeEntryForm
+        calendarController = MoodCalendarViewController(viewModel: calendarViewModel, makeEntryForm: makeEntryForm)
         super.init(nibName: nil, bundle: nil)
         title = "History"
     }
@@ -48,7 +52,52 @@ final class HistoryViewController: UIViewController {
         buildTable()
         buildSearchAndFilter()
         buildStatusView()
+        buildModeControl()
         subscription = viewModel.$state.sink { [weak self] state in self?.render(state) }
+    }
+
+    /// `true` while the calendar is shown instead of the list.
+    var isShowingCalendar: Bool { modeControl.selectedSegmentIndex == 1 }
+
+    private func buildModeControl() {
+        modeControl.selectedSegmentIndex = 0
+        modeControl.accessibilityIdentifier = "history.mode"
+        modeControl.accessibilityLabel = "History view"
+        modeControl.addAction(UIAction { [weak self] _ in self?.updateMode() }, for: .valueChanged)
+        navigationItem.titleView = modeControl
+    }
+
+    /// Search and the tag filter belong to the list, so they leave the navigation bar with it.
+    private func updateMode() {
+        if isShowingCalendar {
+            searchController.isActive = false
+            navigationItem.searchController = nil
+            navigationItem.rightBarButtonItem = nil
+            if calendarController.parent == nil {
+                addChild(calendarController)
+                calendarController.view.translatesAutoresizingMaskIntoConstraints = false
+                view.addSubview(calendarController.view)
+                NSLayoutConstraint.activate([
+                    calendarController.view.topAnchor.constraint(equalTo: view.topAnchor),
+                    calendarController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                    calendarController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                    calendarController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+                ])
+                calendarController.didMove(toParent: self)
+            }
+            calendarController.view.isHidden = false
+            view.bringSubviewToFront(calendarController.view)
+            // Hidden, not just covered, so VoiceOver can't reach the list behind the calendar.
+            tableView.isHidden = true
+            statusView.isHidden = true
+        } else {
+            calendarController.viewIfLoaded?.isHidden = true
+            tableView.isHidden = false
+            navigationItem.searchController = searchController
+            navigationItem.rightBarButtonItem = filterButton
+            render(viewModel.state)
+        }
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -183,6 +232,7 @@ final class HistoryViewController: UIViewController {
             loadingIndicator.stopAnimating()
             apply(weeks)
         }
+        if isShowingCalendar { statusView.isHidden = true }
         presentErrorIfNeeded(state.deleteErrorMessage)
     }
 

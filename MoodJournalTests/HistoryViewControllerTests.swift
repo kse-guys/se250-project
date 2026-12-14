@@ -7,6 +7,7 @@ import XCTest
 final class HistoryViewControllerTests: XCTestCase {
     private var repository: MockMoodRepository!
     private var viewModel: HistoryViewModel!
+    private var calendarViewModel: MoodCalendarViewModel!
     private var requestedModes: [EntryFormMode] = []
     private var window: UIWindow?
     private var sut: HistoryViewController!
@@ -16,6 +17,7 @@ final class HistoryViewControllerTests: XCTestCase {
         window = nil
         sut = nil
         viewModel = nil
+        calendarViewModel = nil
         repository = nil
         requestedModes = []
         super.tearDown()
@@ -43,7 +45,13 @@ final class HistoryViewControllerTests: XCTestCase {
             dayChanges: Empty().eraseToAnyPublisher(),
             searchDebounce: { $0 }
         )
-        sut = HistoryViewController(viewModel: viewModel, makeEntryForm: { [weak self] mode, _ in
+        calendarViewModel = MoodCalendarViewModel(
+            repository: repository,
+            calendar: Self.calendar,
+            now: { Fixtures.referenceDate },
+            dayChanges: Empty().eraseToAnyPublisher()
+        )
+        sut = HistoryViewController(viewModel: viewModel, calendarViewModel: calendarViewModel, makeEntryForm: { [weak self] mode, _ in
             self?.requestedModes.append(mode)
             return UIViewController()
         })
@@ -314,14 +322,103 @@ final class HistoryViewControllerTests: XCTestCase {
         let repository = repository!
         sut = nil
         viewModel = nil
+        calendarViewModel = nil
         assertDeallocated({
             HistoryViewController(
                 viewModel: HistoryViewModel(repository: repository, dayChanges: Empty().eraseToAnyPublisher()),
+                calendarViewModel: MoodCalendarViewModel(repository: repository, dayChanges: Empty().eraseToAnyPublisher()),
                 makeEntryForm: { _, _ in UIViewController() }
             )
         }) { controller in
             controller.loadViewIfNeeded()
+            let mode = controller.navigationItem.titleView as? UISegmentedControl
+            mode?.selectedSegmentIndex = 1
+            mode?.sendActions(for: .valueChanged)
             repository.send([Fixtures.entry(daysAgo: 1)])
         }
+    }
+
+    // MARK: - Calendar mode
+
+    private func showCalendar() throws -> UIView {
+        let mode = try XCTUnwrap(sut.navigationItem.titleView as? UISegmentedControl)
+        XCTAssertEqual(mode.accessibilityIdentifier, "history.mode")
+        mode.selectedSegmentIndex = 1
+        mode.sendActions(for: .valueChanged)
+        let calendar: UIView = try element("history.calendar")
+        calendar.layoutIfNeeded()
+        let table: UITableView = try element("history.calendar.table")
+        table.layoutIfNeeded()
+        return calendar
+    }
+
+    private func calendarDay(_ day: Int) throws -> MoodCalendarDayView {
+        try element("history.calendar.day.\(day)")
+    }
+
+    func testCalendarModeHidesSearchAndFilterAndListModeBringsThemBack() throws {
+        makeSUT(entries: [Fixtures.entry()])
+        try showSUT()
+
+        let calendar = try showCalendar()
+        XCTAssertTrue(sut.isShowingCalendar)
+        XCTAssertFalse(calendar.isHidden)
+        XCTAssertNil(sut.navigationItem.searchController)
+        XCTAssertNil(sut.navigationItem.rightBarButtonItem)
+
+        let mode = try XCTUnwrap(sut.navigationItem.titleView as? UISegmentedControl)
+        mode.selectedSegmentIndex = 0
+        mode.sendActions(for: .valueChanged)
+        XCTAssertTrue(calendar.isHidden)
+        XCTAssertNotNil(sut.navigationItem.searchController)
+        XCTAssertEqual(sut.navigationItem.rightBarButtonItem?.accessibilityIdentifier, "history.filter")
+    }
+
+    func testCalendarShowsTheMonthWithMoodsAndReadsEachDay() throws {
+        makeSUT(entries: [Fixtures.entry(mood: .great), Fixtures.entry(mood: .great), Fixtures.entry(daysAgo: 1, mood: .bad)])
+        try showSUT()
+        _ = try showCalendar()
+
+        XCTAssertEqual((try element("history.calendar.title") as UILabel).text, "December 2026")
+        XCTAssertEqual((try element("history.calendar.summary") as UILabel).text, "1 day logged · average Great")
+        let today = try calendarDay(1)
+        // The full date follows the device's locale; the prefix and year are stable.
+        XCTAssertTrue(today.accessibilityLabel?.hasPrefix("Today, ") == true)
+        XCTAssertTrue(today.accessibilityLabel?.contains("2026") == true)
+        XCTAssertEqual(today.accessibilityValue, "Great, 2 entries")
+        XCTAssertTrue(today.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(try calendarDay(2).accessibilityValue, "No entries")
+        XCTAssertFalse(try calendarDay(2).isEnabled, "Future days can't be picked")
+        XCTAssertFalse((try element("history.calendar.next") as UIButton).isEnabled)
+    }
+
+    func testPreviousMonthAndPickingADayListsThatDaysEntriesAndOpensTheEditor() throws {
+        let november30 = Fixtures.entry(daysAgo: 1, mood: .bad, note: "Long day")
+        makeSUT(entries: [Fixtures.entry(), november30])
+        try showSUT()
+        _ = try showCalendar()
+
+        (try element("history.calendar.previous") as UIButton).sendActions(for: .touchUpInside)
+        (try element("history.calendar.table") as UITableView).layoutIfNeeded()
+        XCTAssertEqual((try element("history.calendar.title") as UILabel).text, "November 2026")
+        try calendarDay(30).sendActions(for: .touchUpInside)
+
+        let table: UITableView = try element("history.calendar.table")
+        table.layoutIfNeeded()
+        XCTAssertEqual(table.numberOfSections, 2)
+        let header = table.dataSource?.tableView?(table, titleForHeaderInSection: 1) ?? ""
+        XCTAssertTrue(header.contains("30"), "The header names the picked day: \(header)")
+        let cell = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 1)))
+        XCTAssertEqual(cell.accessibilityIdentifier, "history.entry.\(november30.id.uuidString)")
+
+        table.delegate?.tableView?(table, didSelectRowAt: IndexPath(row: 0, section: 1))
+        XCTAssertEqual(requestedModes, [.edit(november30)])
+        waitUntil { sut.presentedViewController != nil }
+    }
+
+    func testCalendarSummaryForAnEmptyMonth() {
+        let empty = MoodCalendar.month(containing: Fixtures.referenceDate, entries: [], calendar: Self.calendar,
+                                       now: Fixtures.referenceDate)
+        XCTAssertEqual(MoodCalendarView.summary(empty), "No moods logged this month.")
     }
 }

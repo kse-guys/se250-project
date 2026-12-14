@@ -44,7 +44,7 @@ The screen follows the app's UIKit + Combine MVVM architecture. `HistoryViewMode
 
 ### 5. Stretch: mood calendar (optional)
 
-- [ ] A month grid with the day's average mood colour, as a second view mode in History. Only after milestones 1–4.
+- [x] A month grid with the day's average mood colour, as a second view mode in History ("List | Calendar"). Tapping a day lists its entries; tapping an entry opens the edit form. [ADR 003](adr/003_mood_calendar.md).
 
 ### 6. Presentation · #19
 

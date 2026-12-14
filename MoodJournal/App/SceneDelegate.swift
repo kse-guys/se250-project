@@ -79,7 +79,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             } else if tab.id == "nav.history" {
                 // Member 3: History edits entries through the shared form factory (ADR 009).
                 let viewModel = HistoryViewModel(repository: services.repository, dayChanges: dayChanges)
-                root = HistoryViewController(viewModel: viewModel, makeEntryForm: makeEntryForm)
+                let calendarViewModel = MoodCalendarViewModel(repository: services.repository, dayChanges: dayChanges)
+                root = HistoryViewController(viewModel: viewModel, calendarViewModel: calendarViewModel,
+                                             makeEntryForm: makeEntryForm)
             } else if tab.id == "nav.insights" {
                 let viewModel = InsightsViewModel(repository: services.repository, dayChanges: dayChanges)
                 root = InsightsViewController(viewModel: viewModel, makeMoodWeather: makeMoodWeather)
