@@ -61,15 +61,20 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
     private let rimLayer = CAShapeLayer()
     private let shineLayer = CAShapeLayer()
 
+    /// A pale blue glass with a blue lid band and a bright shine, as in the presentation's jar.
     private static let glassColor = UIColor { traits in
-        UIColor.white.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.08 : 0.45)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x9CC0FF).withAlphaComponent(0.08)
+            : UIColor(hex: 0xE6EEFC).withAlphaComponent(0.95)
     }
     private static let outlineColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor.white.withAlphaComponent(0.35) : UIColor(hex: 0x9FB2D0)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x9CC0FF).withAlphaComponent(0.45) : UIColor(hex: 0xA9BFE6)
     }
     private static let rimColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x5A6377).withAlphaComponent(0.85)
-            : UIColor(hex: 0xB9C2D0).withAlphaComponent(0.85)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x5B8DEF).withAlphaComponent(0.9)
+            : UIColor(hex: 0x2F6FDE).withAlphaComponent(0.9)
+    }
+    private static let shineColor = UIColor { traits in
+        UIColor.white.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.12 : 0.95)
     }
 
     override init(frame: CGRect) {
@@ -88,11 +93,10 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         frontView.isUserInteractionEnabled = false
         addSubview(frontView)
         outlineLayer.fillColor = nil
-        outlineLayer.lineWidth = 3
+        outlineLayer.lineWidth = 3.5
         outlineLayer.lineCap = .round
         frontView.layer.addSublayer(outlineLayer)
         frontView.layer.addSublayer(rimLayer)
-        shineLayer.fillColor = UIColor.white.withAlphaComponent(0.4).cgColor
         frontView.layer.addSublayer(shineLayer)
 
         isAccessibilityElement = true
@@ -198,6 +202,7 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         glassLayer.fillColor = Self.glassColor.resolvedColor(with: traitCollection).cgColor
         outlineLayer.strokeColor = Self.outlineColor.resolvedColor(with: traitCollection).cgColor
         rimLayer.fillColor = Self.rimColor.resolvedColor(with: traitCollection).cgColor
+        shineLayer.fillColor = Self.shineColor.resolvedColor(with: traitCollection).cgColor
     }
 
     private func updatePaths() {
@@ -220,12 +225,14 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         outline.addLine(to: CGPoint(x: body.maxX, y: body.minY))
         outlineLayer.path = outline.cgPath
 
-        rimLayer.path = UIBezierPath(roundedRect: geometry.mouth.insetBy(dx: -6, dy: 0), cornerRadius: 8).cgPath
+        rimLayer.path = UIBezierPath(roundedRect: geometry.mouth.insetBy(dx: -8, dy: -2), cornerRadius: 10).cgPath
 
-        let shineHeight = max(0, body.height * 0.45)
+        // A tall shine stripe down the left of the glass, clear of the rim and the rounded floor.
+        let shineTop = geometry.mouth.maxY + body.height * 0.12
+        let shineHeight = max(0, body.height * 0.4)
         shineLayer.path = UIBezierPath(
-            roundedRect: CGRect(x: body.minX + 12, y: geometry.mouth.maxY + 10, width: 8, height: shineHeight),
-            cornerRadius: 4
+            roundedRect: CGRect(x: body.minX + 14, y: shineTop, width: 9, height: shineHeight),
+            cornerRadius: 4.5
         ).cgPath
     }
 
