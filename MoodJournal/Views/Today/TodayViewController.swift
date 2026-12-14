@@ -238,9 +238,17 @@ final class TodayViewController: UIViewController {
         let content = scrollView.contentLayoutGuide
         let frame = scrollView.frameLayoutGuide
         let inset = Theme.spacing
-        // Grows with tall screens, but never below the jar's minimum (Dynamic Type scrolls instead).
-        let preferredJarHeight = container.heightAnchor.constraint(equalTo: frame.heightAnchor, multiplier: 0.45)
-        preferredJarHeight.priority = .defaultHigh
+        // The jar's own headroom already separates it from the large title.
+        let topInset: CGFloat = 4
+        // Jar, picker and card fill exactly the area between the large title and the floating tab
+        // bar: the jar takes whatever the picker and card leave. It never drops below its minimum,
+        // so on a small screen or at large Dynamic Type sizes the content scrolls instead.
+        let fillsVisibleArea = stack.heightAnchor.constraint(
+            equalTo: scrollView.safeAreaLayoutGuide.heightAnchor, constant: -(topInset + inset)
+        )
+        // Below the labels' compression resistance (750): text is never squeezed to make things fit.
+        fillsVisibleArea.priority = .defaultHigh - 1
+        jarHolder.setContentHuggingPriority(.defaultLow - 1, for: .vertical)
         // Prefer 320 pt, but iPad Slide Over is 320 pt wide including the margins: shrink there
         // instead of breaking a required constraint.
         let preferredJarWidth = container.widthAnchor.constraint(greaterThanOrEqualToConstant: 320)
@@ -252,7 +260,7 @@ final class TodayViewController: UIViewController {
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: inset),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: topInset),
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -inset),
             stack.leadingAnchor.constraint(equalTo: frame.leadingAnchor, constant: inset),
             stack.trailingAnchor.constraint(equalTo: frame.trailingAnchor, constant: -inset),
@@ -263,7 +271,7 @@ final class TodayViewController: UIViewController {
             container.trailingAnchor.constraint(equalTo: jarHolder.trailingAnchor),
             preferredJarWidth,
             container.heightAnchor.constraint(greaterThanOrEqualToConstant: JarView.minimumHeight),
-            preferredJarHeight,
+            fillsVisibleArea,
 
             moreBadge.topAnchor.constraint(equalTo: jarHolder.topAnchor, constant: 8),
             moreBadge.trailingAnchor.constraint(equalTo: jarHolder.trailingAnchor, constant: -8),
