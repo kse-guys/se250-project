@@ -13,7 +13,7 @@ struct AppServices {
         directory: URL = FileMoodRepository.defaultDirectory
     ) -> AppServices {
         do {
-            try environment.prepareStore(in: directory)
+            try environment.prepareStore(in: directory, makeDemoEntries: { PresentationDemoData.makeEntries() })
         } catch {
             assertionFailure("Could not apply launch flags: \(error)")
         }

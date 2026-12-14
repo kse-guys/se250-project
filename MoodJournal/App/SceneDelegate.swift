@@ -65,7 +65,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         )
         let settings = SettingsViewController(
             viewModel: SettingsViewModel(repository: repository, scheduler: Self.makeNotificationScheduler()) {
-                DemoDataSeeder.makeEntries()
+                PresentationDemoData.makeEntries()
             },
             openURL: { UIApplication.shared.open($0) }
         )

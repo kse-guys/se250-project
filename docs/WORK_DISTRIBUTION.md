@@ -4,7 +4,7 @@ The single place where the team records who owns what and what is done. It is th
 
 **How to update it:** when your PR is merged into `dev`, move your row to ✅ and add the PR link in the same PR. Keep one row per piece of work. Plans, decisions and session logs stay in your own `docs/<name>/` folder.
 
-Last updated: 2026-12-14 · Based on the git roadmap (`docs/Mood Journal roadmap.md`) and the agreements made in the team chat on 2026-12-13.
+Last updated: 2026-12-15 · Based on the git roadmap (`docs/Mood Journal roadmap.md`) and the agreements made in the team chat on 2026-12-13.
 
 ## How we keep contributions equal
 
@@ -43,7 +43,7 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 3 | Demo data and launch flags (`-seedDemoData`, `-resetData`, `-disableWeather`) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
 | 4 | Weather fetch (location + Open-Meteo) | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
 | 5 | Leak-check tools, CI, UI test base class | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
-| 6 | Presentation demo data (weather on every entry, 5 entries today) | Alla | ⬜ | | [Request](olesia/requests/2026-12-13-presentation-demo-data.md). The mood-by-weather calculation itself is in #11 |
+| 6 | Presentation demo data (weather on every entry, 5 entries today) | Alla | ✅ | [#8](https://github.com/kse-guys/se250-project/pull/8) | [Request](olesia/requests/2026-12-13-presentation-demo-data.md). `PresentationDemoData` wraps the seeder; used by `-seedDemoData` and Settings → Load demo data. The mood-by-weather calculation itself is in #11 |
 | 7 | Winter theme for the jar (`MoodContainerView`) | Alla | ⬜ | | Depends on #8 |
 | 8 | Log tab: mood jar, mood picker, entry form (new + edit), animations | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-log-screen-design.md`, ADRs 001–009 |
 | 9 | Mood colours and `MoodBallView`, shared with History and Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Part of #8 |
@@ -60,4 +60,4 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 20 | README | Lena | ⬜ | | |
 | 21 | Work distribution report | Alla | ⬜ | | Built from this file and the PR list |
 | 22 | Scripted backup demo video | Olesia | ⬜ | | After all screens are merged |
-| 23 | Log tab polish: jar with lid, neck and shoulders, new ball faces; Today fits between the title and the tab bar | Alla | 🟡 | [#3](https://github.com/kse-guys/se250-project/pull/3) | Drawing only, so jar physics and capacity are unchanged. Reviewer: Olesia. Checked against the HIG and Apple's accessibility audit |
+| 23 | Log tab polish: jar with lid, neck and shoulders, new ball faces; Today fits between the title and the tab bar | Alla | ✅ | [#3](https://github.com/kse-guys/se250-project/pull/3) | Drawing only, so jar physics and capacity are unchanged. Reviewer: Olesia. Checked against the HIG and Apple's accessibility audit |
