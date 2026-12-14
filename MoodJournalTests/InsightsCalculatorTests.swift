@@ -27,8 +27,7 @@ final class InsightsCalculatorTests: XCTestCase {
         XCTAssertNil(result.weeklyAverage)
         XCTAssertNil(result.monthlyAverage)
         XCTAssertEqual(result.currentStreak, 0)
-        XCTAssertTrue(result.bestTags.isEmpty)
-        XCTAssertTrue(result.worstTags.isEmpty)
+        XCTAssertTrue(result.rankedTags.isEmpty)
         XCTAssertEqual(result.weeklyChart.map(\.averageMood), Array(repeating: nil, count: 7))
     }
 
@@ -40,8 +39,7 @@ final class InsightsCalculatorTests: XCTestCase {
         XCTAssertEqual(result.weeklyAverage, 4)
         XCTAssertEqual(result.monthlyAverage, 4)
         XCTAssertEqual(result.weeklyChart.map(\.averageMood), [nil, nil, nil, nil, nil, 3, 5])
-        XCTAssertTrue(result.bestTags.isEmpty)
-        XCTAssertTrue(result.worstTags.isEmpty)
+        XCTAssertTrue(result.rankedTags.isEmpty)
     }
 
     func testSevenAndThirtyDayWindowsIncludeTheirFirstLocalDay() {
@@ -89,20 +87,33 @@ final class InsightsCalculatorTests: XCTestCase {
             entry(daysAgo: 30, mood: .awful, tags: [.friends])
         ])
         // Sleep averages 11/3 per entry. Day weighting would tie sleep with work.
-        XCTAssertEqual(result.bestTags, [.sport])
-        XCTAssertEqual(result.worstTags, [.work])
+        XCTAssertEqual(result.rankedTags, [
+            RankedMoodTag(tag: .sport, averageMood: 5, place: 1),
+            RankedMoodTag(tag: .sleep, averageMood: 11.0 / 3, place: 2),
+            RankedMoodTag(tag: .work, averageMood: 3, place: 3)
+        ])
     }
 
-    func testTiedTagsAppearInStableCaseOrderAtBothExtremes() {
+    func testTiedTagsShareTheirPlaceInStableCaseOrder() {
         let entries = [
             entry(daysAgo: 0, mood: .good, tags: [.study, .sleep]),
             entry(daysAgo: 1, mood: .good, tags: [.work])
         ]
         let result = calculate(entries)
         let expected: [MoodTag] = [.sleep, .work, .study]
-        XCTAssertEqual(result.bestTags, expected)
-        XCTAssertEqual(result.worstTags, expected)
+        XCTAssertEqual(result.rankedTags.map(\.tag), expected)
+        XCTAssertEqual(result.rankedTags.map(\.place), [1, 1, 1])
         XCTAssertEqual(calculate(Array(entries.reversed())), result)
+    }
+
+    func testRankingSkipsOccupiedPlacesAfterATieAndIncludesAllTags() {
+        let result = calculate([
+            entry(daysAgo: 0, mood: .great, tags: [.sport, .sleep]),
+            entry(daysAgo: 0, mood: .good, tags: [.friends]),
+            entry(daysAgo: 0, mood: .bad, tags: [.study, .work])
+        ])
+        XCTAssertEqual(result.rankedTags.map(\.tag), [.sleep, .sport, .friends, .work, .study])
+        XCTAssertEqual(result.rankedTags.map(\.place), [1, 1, 3, 4, 4])
     }
 
     func testAsOfCutoffExcludesLaterEntriesEvenOnTheSameDay() {
@@ -113,7 +124,7 @@ final class InsightsCalculatorTests: XCTestCase {
         ])
         XCTAssertEqual(result.weeklyAverage, 4)
         XCTAssertEqual(result.monthlyAverage, 4)
-        XCTAssertEqual(result.worstTags, [.work])
+        XCTAssertEqual(result.rankedTags.map(\.tag), [.work])
         XCTAssertEqual(result.currentStreak, 1)
     }
 }

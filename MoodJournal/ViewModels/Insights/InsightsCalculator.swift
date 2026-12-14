@@ -5,13 +5,18 @@ nonisolated struct DailyMoodPoint: Equatable, Sendable {
     let averageMood: Double?
 }
 
+nonisolated struct RankedMoodTag: Equatable, Sendable {
+    let tag: MoodTag
+    let averageMood: Double
+    let place: Int
+}
+
 nonisolated struct MoodInsights: Equatable, Sendable {
     let weeklyAverage: Double?
     let monthlyAverage: Double?
     /// Seven local calendar days, oldest first. Missing days have a nil average.
     let weeklyChart: [DailyMoodPoint]
-    let bestTags: [MoodTag]
-    let worstTags: [MoodTag]
+    let rankedTags: [RankedMoodTag]
     let currentStreak: Int
 }
 
@@ -38,18 +43,31 @@ nonisolated enum InsightsCalculator {
         }
 
         let week = Array(month.suffix(7))
-        let tagMeans = moodsByTag.compactMapValues(mean)
-        let highest = tagMeans.values.max()
-        let lowest = tagMeans.values.min()
-        let representedTags = MoodTag.allCases.filter { tagMeans[$0] != nil }
         return MoodInsights(
             weeklyAverage: mean(week.compactMap(\.averageMood)),
             monthlyAverage: mean(month.compactMap(\.averageMood)),
             weeklyChart: week,
-            bestTags: representedTags.filter { tagMeans[$0] == highest },
-            worstTags: representedTags.filter { tagMeans[$0] == lowest },
+            rankedTags: rankTags(moodsByTag),
             currentStreak: streak(in: entriesByDay, today: today, calendar: calendar)
         )
+    }
+
+    private static func rankTags(_ moodsByTag: [MoodTag: [Double]]) -> [RankedMoodTag] {
+        // Stable sort keeps model order for ties.
+        let averages = MoodTag.allCases.compactMap { tag -> (tag: MoodTag, average: Double)? in
+            guard let values = moodsByTag[tag], let average = mean(values) else { return nil }
+            return (tag, average)
+        }.sorted { $0.average > $1.average }
+
+        var ranking: [RankedMoodTag] = []
+        for (index, result) in averages.enumerated() {
+            var place = index + 1
+            if let previous = ranking.last, previous.averageMood == result.average {
+                place = previous.place
+            }
+            ranking.append(RankedMoodTag(tag: result.tag, averageMood: result.average, place: place))
+        }
+        return ranking
     }
 
     private static func mean(_ values: [Double]) -> Double? {

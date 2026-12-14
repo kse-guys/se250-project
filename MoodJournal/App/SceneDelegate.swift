@@ -66,17 +66,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let tabBarController = UITabBarController()
         // Haptics are presentation effects: tie them to the tab bar's view, which outlives every tab.
         let haptics = UIKitHaptics(view: tabBarController.view)
+        let dayChanges = NotificationCenter.default
+            .publisher(for: UIApplication.significantTimeChangeNotification)
+            .map { _ in () }
+            .eraseToAnyPublisher()
         tabBarController.viewControllers = tabs.map { tab in
             let root: UIViewController
             if tab.id == "nav.log" {
                 root = makeToday(services: services, makeEntryForm: makeEntryForm,
                                  motion: motion, motionManager: motionManager, haptics: haptics,
-                                 appearanceStore: appearanceStore)
+                                 appearanceStore: appearanceStore, dayChanges: dayChanges)
             } else if tab.id == "nav.history" {
                 // Member 3: pass `makeEntryForm` into HistoryViewController's init.
                 root = PlaceholderViewController(title: tab.title)
             } else if tab.id == "nav.insights" {
-                root = InsightsPlaceholderViewController(makeMoodWeather: makeMoodWeather)
+                let viewModel = InsightsViewModel(repository: services.repository, dayChanges: dayChanges)
+                root = InsightsViewController(viewModel: viewModel, makeMoodWeather: makeMoodWeather)
             } else {
                 root = PlaceholderViewController(title: tab.title)
             }
@@ -95,12 +100,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         motion: MotionPreferences,
         motionManager: CMMotionManager,
         haptics: HapticsPlaying,
-        appearanceStore: AppearanceStore
+        appearanceStore: AppearanceStore,
+        dayChanges: AnyPublisher<Void, Never>
     ) -> TodayViewController {
-        let dayChanges = NotificationCenter.default
-            .publisher(for: UIApplication.significantTimeChangeNotification)
-            .map { _ in () }
-            .eraseToAnyPublisher()
         let viewModel = TodayViewModel(repository: services.repository, dayChanges: dayChanges)
         return TodayViewController(
             viewModel: viewModel,

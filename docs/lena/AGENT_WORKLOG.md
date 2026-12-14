@@ -19,3 +19,35 @@
 **Verification.** All nine [calculator tests](../../MoodJournalTests/InsightsCalculatorTests.swift) passed on iPhone 17, iOS 26.5 (Xcode 26.6). They include the 23-hour day in Kyiv, a 35-day streak and the difference between weighting days and weighting tagged entries. The full unit target ran 349 tests: 348 passed, one expected failure in the existing leak-detection test, zero unexpected failures. The memory-rules script passed.
 
 **Next.** Bind these results to the repository in `InsightsViewModel` for milestone 2.
+
+## 2026-12-14 — Milestone 2, Insights tab
+
+**Lena's direction.** Implement the next milestone on `lena/insights` and keep documenting the work.
+
+**Implementation.** [InsightsViewModel](../../MoodJournal/ViewModels/Insights/InsightsViewModel.swift) combines the repository's entries and load outcome with the same significant-time-change notifications used by Today. It exposes one view state, with a distinct read error and an empty state. [InsightsViewController](../../MoodJournal/Views/Insights/InsightsViewController.swift) shows both averages, the streak, tag results and a seven-day chart. Each chart column exposes its full date and score or missing value to VoiceOver. The tab uses the shared repository and retains the existing Mood & Weather route through the injected factory.
+
+**Verification.** On iPhone 17 with iOS 26.5, ran the full unit target and the Insights, Mood & Weather and app shell UI suites. XCTest reported 358 passes, one expected failure in the existing leak-detection test, and zero unexpected failures. The Insights UI test opens the tab before saving a Good mood and verifies that both averages refresh to 4 and the streak to one day. Inspected the seeded chart screenshot in Dark Mode at the largest Dynamic Type size. The memory-rules script passed.
+
+## 2026-12-14 — Insights visuals
+
+**Lena's direction.** Show the Log mood faces in the averages and add a visible scale to the chart.
+
+**Implementation.** Reused `MoodBallView` for both periods, rounding only to choose a face. VoiceOver reads the mood name and the numerical average. Added labeled grid lines for values 1 through 5 and increased their vertical spacing at larger text sizes.
+
+**Verification.** All five selected Insights controller and UI tests passed on iPhone 17 with iOS 26.5. Inspected the screenshots after logging a Good mood and with seeded data in Dark Mode at the largest Dynamic Type size.
+
+**Scale follow-up.** At Lena's request, replaced the numbers beside the chart with five small Log faces, from Great at the top to Awful at the bottom. Each face aligns with its grid line. VoiceOver still gives the date and numeric score for each day. Both Insights UI tests passed, and the updated screenshots were checked in light and dark appearances.
+
+## 2026-12-14 — Tag podium
+
+**Lena's direction.** Use the reference for the Mood by tag card and reuse the app's UI components.
+
+**Implementation.** Reused the existing Insights card, tag symbols, mood colors and UIKit stack views. The calculator now returns a ranking with each tag's 30-day mean. The card shows up to three tags, with positions 2–1–3 for a three-tag podium and the lowest average in a separate row. Ties share a place and follow model order, and a full tie shows a shared average. The podium becomes a vertical list at accessibility text sizes.
+
+**Verification.** All 23 selected Insights and Mood & Weather tests passed on iPhone 17 with iOS 26.5. Checked tied ranks, podium order, the lowest-average row, the accessibility-size layout and the weather navigation. Inspected the simulator screenshot with seeded data.
+
+## 2026-12-14 — Documentation review
+
+Updated the README's tab wiring and demo instructions for the Insights change. The team table marks Insights as implemented locally, pending merge into `dev`. Final app wiring and the final README remain separate milestones. The [averaging ADR](adr/001_insights_averaging.md) records the day and tag weighting rules from the calculator.
+
+**Memory checks.** [View model deallocation](../../MoodJournalTests/InsightsViewModelTests.swift#L84) and [controller deallocation](../../MoodJournalTests/InsightsViewControllerTests.swift#L61) passed on iPhone 17 with iOS 26.5. Alla owns the app-wide [Memory Graph check](../koalla05/LEAK_CHECK.md#step-4--memory-graph-member-1).

@@ -1,9 +1,10 @@
+import Combine
 import UIKit
 import XCTest
 @testable import MoodJournal
 
 @MainActor
-final class InsightsPlaceholderViewControllerTests: XCTestCase {
+final class InsightsViewControllerTests: XCTestCase {
     private var windows: [UIWindow] = []
 
     override func tearDown() {
@@ -13,8 +14,8 @@ final class InsightsPlaceholderViewControllerTests: XCTestCase {
 
     private func makeNavigation(
         factory: @escaping MoodWeatherFactory
-    ) -> (UINavigationController, InsightsPlaceholderViewController) {
-        let controller = InsightsPlaceholderViewController(makeMoodWeather: factory)
+    ) -> (UINavigationController, InsightsViewController) {
+        let controller = makeController(factory: factory)
         let navigation = UINavigationController(rootViewController: controller)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = navigation
@@ -22,6 +23,14 @@ final class InsightsPlaceholderViewControllerTests: XCTestCase {
         windows.append(window)
         controller.view.layoutIfNeeded()
         return (navigation, controller)
+    }
+
+    private func makeController(factory: @escaping MoodWeatherFactory) -> InsightsViewController {
+        let viewModel = InsightsViewModel(
+            repository: MockMoodRepository(),
+            dayChanges: Empty().eraseToAnyPublisher()
+        )
+        return InsightsViewController(viewModel: viewModel, makeMoodWeather: factory)
     }
 
     private func card(in controller: UIViewController) -> UIButton? {
@@ -49,8 +58,8 @@ final class InsightsPlaceholderViewControllerTests: XCTestCase {
         XCTAssertTrue(navigation.topViewController === pushed)
     }
 
-    func testPlaceholderIsDeallocated() {
-        assertDeallocated({ InsightsPlaceholderViewController(makeMoodWeather: { UIViewController() }) }) {
+    func testControllerIsDeallocated() {
+        assertDeallocated({ self.makeController(factory: { UIViewController() }) }) {
             $0.loadViewIfNeeded()
         }
     }

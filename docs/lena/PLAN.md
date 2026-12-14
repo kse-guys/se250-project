@@ -16,6 +16,8 @@ I will keep the existing UIKit + Combine architecture. The data flows from the s
 - [x] Group entries by local calendar day. Include today and the preceding 6 or 29 days. Average the moods within each day, then average the days that contain entries. Keep missing chart days as gaps. [Team decision on dates and averages](../koalla05/adr/005_model_and_project_setup.md)
 - [x] Cover the rules in `InsightsCalculatorTests` with fixed dates. Rank tags by mean mood per tagged entry over the last 30 days, return ties in `MoodTag.allCases` order, and keep yesterday’s streak active until today ends. Count consecutive days across the full journal, including streaks longer than 30 days.
 
+The [Insights averaging decision](adr/001_insights_averaging.md) explains how the period and tag averages use the same journal entries.
+
 **Acceptance criteria**
 
 - Yesterday's moods of 1 and 5 and today's mood of 5 give a 7-day average of **4.0**. An empty period has no average. A date six calendar days ago counts in the week, a date seven days ago counts only in the month, and a date thirty days ago counts in neither period.
@@ -24,19 +26,21 @@ I will keep the existing UIKit + Combine architecture. The data flows from the s
 
 ### 2. Deliver the Insights tab · #16
 
-- [ ] Build `InsightsViewModel` around `entriesPublisher` and `loadOutcomePublisher`. Publish loading, empty, populated and read-error states. Recalculate on repository changes and when the calendar day changes, using the significant-time-change pattern already used by Today.
-- [ ] Replace `InsightsPlaceholderViewController` with a UIKit controller showing both averages, streak, tags and a custom seven-day bar chart. Use the existing theme, system text styles and a VoiceOver description for each day's value or gap.
-- [ ] Keep the **Mood & Weather** card, its identifier `insights.moodWeather` and the injected `MoodWeatherFactory`. The weather screen already handles an empty dataset. Adapt the placeholder tests to exercise the real controller. [Integration request](../olesia/requests/2026-12-13-insights-weather-entry.md)
+- [x] Build `InsightsViewModel` around `entriesPublisher` and `loadOutcomePublisher`. Publish loading, empty, populated and read-error states. Recalculate on repository changes and when the calendar day changes, using the significant-time-change pattern already used by Today.
+- [x] Replace `InsightsPlaceholderViewController` with a UIKit controller showing both averages, streak, a top-three tag podium with the lowest average below it, and a custom seven-day bar chart. Use the existing theme, tag symbols and system text styles. Give each chart day a VoiceOver description for its value or gap.
+- [x] Keep the **Mood & Weather** card, its identifier `insights.moodWeather` and the injected `MoodWeatherFactory`. The weather screen already handles an empty dataset. Adapt the placeholder tests to exercise the real controller. [Integration request](../olesia/requests/2026-12-13-insights-weather-entry.md)
 
 **Acceptance criteria**
 
 - With `MockMoodRepository`, a successful empty load shows the empty state. A failed read followed by an empty array shows the read error. Adding, editing and deleting entries updates the published metrics. Verify that the view model is released using the existing leak-test helper.
-- In XCUITest, launch an empty journal, save one **Good** mood in Log and open `nav.insights`. Both averages show 4 and the streak is 1. Open Mood & Weather and return to Insights. Inspect the seeded chart in Dark Mode and at a large Dynamic Type size.
+- In XCUITest, launch an empty journal, save one **Good** mood in Log and open `nav.insights`. Both averages show the Good face with a VoiceOver value of 4 out of 5. The streak is one day. Open Mood & Weather and return to Insights. Inspect the chart in Dark Mode at a large Dynamic Type size. The five faces on the scale align with their respective grid lines.
+- With seeded data, display the highest three tag averages with the leader in the middle and the lowest score below the podium. At accessibility text sizes, display the ranked tags as rows. Tied scores share a place and follow the tag model's existing order.
 
 ### 3. Finish app wiring · #17
 
 - [ ] Build a small `AppDependencies` in the app layer from the existing `AppServices`. Pass each screen just the dependencies it uses. Keep a single repository across windows, the current scene-owned motion manager and the existing entry-form and weather factories. [Current wiring](../../MoodJournal/App/SceneDelegate.swift)
-- [ ] Wire Insights as soon as it is ready. When Vika's History lands, connect its edit action to `makeEntryForm`. Connect Settings when milestone 4 lands. Preserve the four existing tab identifiers and appearance switching.
+- [x] Connect Insights to the shared repository and the app's day-change notifications. Preserve the existing tab identifier and Mood & Weather route.
+- [ ] Connect History's edit action to `makeEntryForm` when Vika's screen lands. Connect Settings when milestone 4 lands. Preserve the existing tab identifiers and appearance switching.
 - [ ] Show the agreed one-time notice when the repository recovers a corrupt file. Handle this at app composition so switching tabs cannot repeat the notice. [Data-layer integration checks](../koalla05/PLAN.md)
 
 **Acceptance criteria.** Save in Log, open History, edit the mood and return to Insights. Both screens reflect the edit. Deleting the last entry clears Insights. Run the existing shell and Mood & Weather UI tests alongside this flow. The History integration check becomes runnable once Vika's screen is available.
