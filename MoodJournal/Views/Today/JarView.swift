@@ -61,15 +61,20 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
     private let rimLayer = CAShapeLayer()
     private let shineLayer = CAShapeLayer()
 
+    /// A pale blue glass with a blue lid band and a bright shine, as in the presentation's jar.
     private static let glassColor = UIColor { traits in
-        UIColor.white.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.08 : 0.45)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x9CC0FF).withAlphaComponent(0.08)
+            : UIColor(hex: 0xE6EEFC).withAlphaComponent(0.95)
     }
     private static let outlineColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor.white.withAlphaComponent(0.35) : UIColor(hex: 0x9FB2D0)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x9CC0FF).withAlphaComponent(0.45) : UIColor(hex: 0xA9BFE6)
     }
     private static let rimColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x5A6377).withAlphaComponent(0.85)
-            : UIColor(hex: 0xB9C2D0).withAlphaComponent(0.85)
+        traits.userInterfaceStyle == .dark ? UIColor(hex: 0x5B8DEF).withAlphaComponent(0.9)
+            : UIColor(hex: 0x2F6FDE).withAlphaComponent(0.9)
+    }
+    private static let shineColor = UIColor { traits in
+        UIColor.white.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.12 : 0.95)
     }
 
     override init(frame: CGRect) {
@@ -88,11 +93,10 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         frontView.isUserInteractionEnabled = false
         addSubview(frontView)
         outlineLayer.fillColor = nil
-        outlineLayer.lineWidth = 3
+        outlineLayer.lineWidth = 3.5
         outlineLayer.lineCap = .round
         frontView.layer.addSublayer(outlineLayer)
         frontView.layer.addSublayer(rimLayer)
-        shineLayer.fillColor = UIColor.white.withAlphaComponent(0.4).cgColor
         frontView.layer.addSublayer(shineLayer)
 
         isAccessibilityElement = true
@@ -198,35 +202,47 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         glassLayer.fillColor = Self.glassColor.resolvedColor(with: traitCollection).cgColor
         outlineLayer.strokeColor = Self.outlineColor.resolvedColor(with: traitCollection).cgColor
         rimLayer.fillColor = Self.rimColor.resolvedColor(with: traitCollection).cgColor
+        shineLayer.fillColor = Self.shineColor.resolvedColor(with: traitCollection).cgColor
     }
 
     private func updatePaths() {
-        let body = geometry.body
-        let radius = geometry.cornerRadius
-        glassLayer.path = UIBezierPath(
-            roundedRect: body,
-            byRoundingCorners: [.bottomLeft, .bottomRight],
-            cornerRadii: CGSize(width: radius, height: radius)
-        ).cgPath
-
-        let outline = UIBezierPath()
-        outline.move(to: CGPoint(x: body.minX, y: body.minY))
-        outline.addLine(to: CGPoint(x: body.minX, y: body.maxY - radius))
-        outline.addArc(withCenter: CGPoint(x: body.minX + radius, y: body.maxY - radius), radius: radius,
-                       startAngle: .pi, endAngle: .pi / 2, clockwise: false)
-        outline.addLine(to: CGPoint(x: body.maxX - radius, y: body.maxY))
-        outline.addArc(withCenter: CGPoint(x: body.maxX - radius, y: body.maxY - radius), radius: radius,
-                       startAngle: .pi / 2, endAngle: 0, clockwise: false)
-        outline.addLine(to: CGPoint(x: body.maxX, y: body.minY))
+        let outline = jarOutline()
         outlineLayer.path = outline.cgPath
+        // The same open outline, filled, is the glass: filling closes it across the neck.
+        glassLayer.path = outline.cgPath
 
-        rimLayer.path = UIBezierPath(roundedRect: geometry.mouth.insetBy(dx: -6, dy: 0), cornerRadius: 8).cgPath
+        // The lid sits on the neck; new balls appear from under it.
+        rimLayer.path = UIBezierPath(roundedRect: geometry.lid, cornerRadius: 9).cgPath
 
-        let shineHeight = max(0, body.height * 0.45)
+        // A tall shine stripe down the left of the glass, clear of the shoulder and the floor.
+        let body = geometry.body
+        let shineTop = body.minY + body.height * 0.12
+        let shineHeight = max(0, body.height * 0.4)
         shineLayer.path = UIBezierPath(
-            roundedRect: CGRect(x: body.minX + 12, y: geometry.mouth.maxY + 10, width: 8, height: shineHeight),
-            cornerRadius: 4
+            roundedRect: CGRect(x: body.minX + 14, y: shineTop, width: 9, height: shineHeight),
+            cornerRadius: 4.5
         ).cgPath
+    }
+
+    /// The glass, open at the top: down the neck, out along a rounded shoulder, down the side,
+    /// round the bottom corners and back up the other side.
+    private func jarOutline() -> UIBezierPath {
+        let body = geometry.body, neck = geometry.neck, radius = geometry.cornerRadius
+        let shoulderY = body.minY
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: neck.minX, y: neck.minY))
+        path.addLine(to: CGPoint(x: neck.minX, y: neck.maxY))
+        path.addQuadCurve(to: CGPoint(x: body.minX, y: shoulderY), controlPoint: CGPoint(x: body.minX, y: neck.maxY))
+        path.addLine(to: CGPoint(x: body.minX, y: body.maxY - radius))
+        path.addArc(withCenter: CGPoint(x: body.minX + radius, y: body.maxY - radius), radius: radius,
+                    startAngle: .pi, endAngle: .pi / 2, clockwise: false)
+        path.addLine(to: CGPoint(x: body.maxX - radius, y: body.maxY))
+        path.addArc(withCenter: CGPoint(x: body.maxX - radius, y: body.maxY - radius), radius: radius,
+                    startAngle: .pi / 2, endAngle: 0, clockwise: false)
+        path.addLine(to: CGPoint(x: body.maxX, y: shoulderY))
+        path.addQuadCurve(to: CGPoint(x: neck.maxX, y: neck.maxY), controlPoint: CGPoint(x: body.maxX, y: neck.maxY))
+        path.addLine(to: CGPoint(x: neck.maxX, y: neck.minY))
+        return path
     }
 
     // MARK: - Balls

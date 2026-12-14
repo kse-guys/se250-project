@@ -35,7 +35,8 @@ final class MoodBallView: UIView {
     private let size: Size
     private let gradientLayer = CAGradientLayer()
     private let highlightLayer = CAShapeLayer()
-    private let faceLayer = CAShapeLayer()
+    private let faceLayer = CAShapeLayer()       // the mouth, stroked
+    private let eyesLayer = CAShapeLayer()       // two filled dots
     private let shimmerLayer = CAGradientLayer()
 
     init(mood: MoodLevel, size: Size) {
@@ -66,6 +67,8 @@ final class MoodBallView: UIView {
         faceLayer.fillColor = nil
         faceLayer.lineCap = .round
         layer.addSublayer(faceLayer)
+        eyesLayer.strokeColor = nil
+        layer.addSublayer(eyesLayer)
 
         layer.masksToBounds = true
         isAccessibilityElement = true
@@ -104,10 +107,17 @@ final class MoodBallView: UIView {
         shimmerLayer.frame = rect
 
         faceLayer.frame = rect
-        faceLayer.strokeColor = UIColor.black.withAlphaComponent(0.7).cgColor
-        faceLayer.lineWidth = max(1.5, rect.width * 0.055)
-        faceLayer.path = facePath(in: rect).cgPath
+        faceLayer.strokeColor = Self.faceColor.cgColor
+        faceLayer.lineWidth = max(1.5, rect.width * 0.06)
+        faceLayer.path = mouthPath(in: rect).cgPath
+
+        eyesLayer.frame = rect
+        eyesLayer.fillColor = Self.faceColor.cgColor
+        eyesLayer.path = eyesPath(in: rect).cgPath
     }
+
+    /// Deep navy on every ball colour, in light and dark mode (the presentation's ink, `#14213D`).
+    private static let faceColor = UIColor(hex: 0x14213D)
 
     // MARK: - Shimmer
 
@@ -147,37 +157,32 @@ final class MoodBallView: UIView {
 
     // MARK: - Face
 
-    /// Eyes plus a mouth curve whose bend goes from a deep frown (awful) to a wide smile (great).
-    private func facePath(in rect: CGRect) -> UIBezierPath {
-        let path = UIBezierPath()
+    /// Two solid round eyes, the same for every mood: the mouth alone carries the feeling.
+    private func eyesPath(in rect: CGRect) -> UIBezierPath {
         let w = rect.width, h = rect.height
-        let eyeY = h * 0.45
-        let eyeRadius = w * 0.04
-
-        for x in [w * 0.34, w * 0.66] {
-            if mood == .great {
-                // Happy closed eyes: small upward arcs.
-                path.move(to: CGPoint(x: x - w * 0.06, y: eyeY + h * 0.02))
-                path.addQuadCurve(to: CGPoint(x: x + w * 0.06, y: eyeY + h * 0.02),
-                                  controlPoint: CGPoint(x: x, y: eyeY - h * 0.06))
-            } else {
-                path.move(to: CGPoint(x: x + eyeRadius, y: eyeY))
-                path.addArc(withCenter: CGPoint(x: x, y: eyeY), radius: eyeRadius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
-            }
+        let radius = max(1.2, w * 0.065)
+        let path = UIBezierPath()
+        for x in [w * 0.33, w * 0.67] {
+            path.append(UIBezierPath(ovalIn: CGRect(x: x - radius, y: h * 0.4 - radius, width: radius * 2, height: radius * 2)))
         }
+        return path
+    }
 
-        let bend: CGFloat
+    /// One curve from a frown (awful) through a straight line (okay) to a wide smile (great).
+    private func mouthPath(in rect: CGRect) -> UIBezierPath {
+        let w = rect.width, h = rect.height
+        let mouthY = h * 0.665
+        let controlY: CGFloat
         switch mood {
-        case .awful: bend = -0.2
-        case .bad: bend = -0.09
-        case .okay: bend = 0
-        case .good: bend = 0.1
-        case .great: bend = 0.2
+        case .awful: controlY = 0.485
+        case .bad: controlY = 0.595
+        case .okay: controlY = 0.665
+        case .good: controlY = 0.81
+        case .great: controlY = 0.885
         }
-        let mouthY = h * (bend < 0 ? 0.7 : 0.6)
-        path.move(to: CGPoint(x: w * 0.32, y: mouthY))
-        path.addQuadCurve(to: CGPoint(x: w * 0.68, y: mouthY),
-                          controlPoint: CGPoint(x: w * 0.5, y: mouthY + h * bend * 2))
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: w * 0.29, y: mouthY))
+        path.addQuadCurve(to: CGPoint(x: w * 0.71, y: mouthY), controlPoint: CGPoint(x: w * 0.5, y: h * controlY))
         return path
     }
 }

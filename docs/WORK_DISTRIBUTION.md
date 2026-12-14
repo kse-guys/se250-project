@@ -4,7 +4,7 @@ The single place where the team records who owns what and what is done. It is th
 
 **How to update it:** when your PR is merged into `dev`, move your row to ✅ and add the PR link in the same PR. Keep one row per piece of work. Plans, decisions and session logs stay in your own `docs/<name>/` folder.
 
-Last updated: 2026-12-13 · Based on the git roadmap (`docs/Mood Journal roadmap.md`) and the agreements made in the team chat on 2026-12-13.
+Last updated: 2026-12-14 · Based on the git roadmap (`docs/Mood Journal roadmap.md`) and the agreements made in the team chat on 2026-12-13.
 
 ## How we keep contributions equal
 
@@ -45,18 +45,19 @@ Status: ✅ merged · 🟡 in progress · ⬜ not started
 | 5 | Leak-check tools, CI, UI test base class | Alla | ✅ | [#1](https://github.com/kse-guys/se250-project/pull/1) | |
 | 6 | Presentation demo data (weather on every entry, 5 entries today) | Alla | ⬜ | | [Request](olesia/requests/2026-12-13-presentation-demo-data.md). The mood-by-weather calculation itself is in #11 |
 | 7 | Winter theme for the jar (`MoodContainerView`) | Alla | ⬜ | | Depends on #8 |
-| 8 | Log tab: mood jar, mood picker, entry form (new + edit), animations | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Design: `docs/olesia/specs/2026-12-13-log-screen-design.md`, ADRs 001–009 |
-| 9 | Mood colours and `MoodBallView`, shared with History and Insights | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Part of #8 |
+| 8 | Log tab: mood jar, mood picker, entry form (new + edit), animations | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-log-screen-design.md`, ADRs 001–009 |
+| 9 | Mood colours and `MoodBallView`, shared with History and Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Part of #8 |
 | 10 | Settings tab: daily reminder, jar theme picker, load demo data, delete all data | Lena | ⬜ | | [Handover](olesia/requests/2026-12-13-settings-handover.md): design, ADRs 010–013, plan |
-| 11 | Mood & Weather screen (stretch), opened from Insights | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Design: `docs/olesia/specs/2026-12-13-mood-weather-design.md`, ADRs 014–016 |
-| 12 | Tab placeholders (History, Insights with the Mood & Weather card, Settings) | Olesia | 🟡 | | Done, waiting for Olesia's commits/PR. Members replace their own placeholder |
+| 11 | Mood & Weather screen (stretch), opened from Insights | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Design: `docs/olesia/specs/2026-12-13-mood-weather-design.md`, ADRs 014–016 |
+| 12 | Tab placeholders (History, Insights with the Mood & Weather card, Settings) | Olesia | ✅ | [#2](https://github.com/kse-guys/se250-project/pull/2) | Members replace their own placeholder |
 | 13 | Dark Mode / Dynamic Type / VoiceOver pass | Olesia | ⬜ | | Log, entry form and the Mood & Weather empty state audited (`performAccessibilityAudit`); Mood & Weather with data and other screens after merge |
 | 14 | History tab (by week, delete, search, tag filter, edit via `makeEntryForm`) | Vika | ⬜ | | |
 | 15 | History UI tests; bug bash on a real iPhone | Vika | ⬜ | | |
 | 16 | Insights tab (`InsightsCalculator`, chart, streak, Mood & Weather card) | Lena | ⬜ | | |
 | 17 | App shell (`AppDependencies`, replace placeholders) | Lena | ⬜ | | Olesia already wired the Log tab and the placeholders (ADRs 009, 014) |
 | 18 | App-wide leak check, persistence UI tests | Alla | ⬜ | | |
-| 19 | Slides: 2–3 per member; deck merge | Everyone / Lena | ⬜ | | |
+| 19 | Slides: 2–3 per member; deck merge | Everyone / Lena | 🟡 | | Alla's slides are done: a title slide (project and team), the data layer architecture, one technical decision (the concurrency race our test caught) and a whole-app tests slide. The tests slide has placeholders for History, Insights, Settings, the final test count and coverage. Content draft: `docs/koalla05/SLIDES.md` |
 | 20 | README | Lena | ⬜ | | |
 | 21 | Work distribution report | Alla | ⬜ | | Built from this file and the PR list |
 | 22 | Scripted backup demo video | Olesia | ⬜ | | After all screens are merged |
+| 23 | Log tab polish: jar with lid, neck and shoulders, new ball faces; Today fits between the title and the tab bar | Alla | 🟡 | [#3](https://github.com/kse-guys/se250-project/pull/3) | Drawing only, so jar physics and capacity are unchanged. Reviewer: Olesia. Checked against the HIG and Apple's accessibility audit |

@@ -45,6 +45,15 @@ final class JarGeometryTests: XCTestCase {
         }
     }
 
+    func testLidAndNeckSitAboveTheBodyInsideTheView() {
+        XCTAssertEqual(sut.neck.width, sut.body.width * JarGeometry.neckRatio, accuracy: 0.01)
+        XCTAssertEqual(sut.neck.midX, sut.body.midX, accuracy: 0.01)
+        XCTAssertLessThan(sut.neck.maxY, sut.body.minY, "the shoulders need room between neck and body")
+        XCTAssertEqual(sut.lid.maxY, sut.neck.minY, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(sut.lid.minY, 0, "the lid stays inside the view")
+        XCTAssertGreaterThan(sut.lid.width, sut.neck.width)
+    }
+
     func testSpawnPointsDoNotOverlapEachOther() {
         let points = (0..<12).map { sut.spawnPoint(index: $0, ballDiameter: ballDiameter) }
         for (index, point) in points.enumerated() {
