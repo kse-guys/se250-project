@@ -41,6 +41,29 @@ final class LogMoodUITests: MoodJournalUITestCase {
         assertLatest(app, contains: "Bad")
     }
 
+    /// The persistence check from the leak-check plan (#18): a saved entry is on disk, not only in memory.
+    func testLoggedMoodSurvivesARelaunch() {
+        var app = launchApp()
+        openForm(app, mood: 4)
+        tap(app, "form.tag.work")
+        type(app, "Still here after relaunch")
+        tap(app, "form.save")
+        waitForDisappearance(element(app, "form.save"))
+        assertLatest(app, contains: "Good")
+
+        app = relaunch(app)
+
+        openTab(app, "nav.log")
+        assertLatest(app, contains: "Good")
+        assertLabel(of: element(app, "today.jar"), contains: "1 entry: Good")
+        openTab(app, "nav.history")
+        let entries = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.entry."))
+        waitForExistence(entries.firstMatch)
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertTrue((entries.firstMatch.value as? String)?.contains("Still here after relaunch") == true,
+                      "the note was not restored: \(String(describing: entries.firstMatch.value))")
+    }
+
     // MARK: - Helpers
 
     private func openForm(_ app: XCUIApplication, mood: Int, file: StaticString = #filePath, line: UInt = #line) {

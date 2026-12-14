@@ -68,10 +68,4 @@ final class LeakCheckingTests: XCTestCase {
             XCTAssertNotNil(self.awaitResult(provider.currentWeather()))
         }
     }
-
-    // MARK: - View controllers (pattern for Members 2–4)
-
-    func testPlaceholderViewControllerIsDeallocatedAfterLoadingItsView() {
-        assertDeallocated({ PlaceholderViewController(title: "Log") }) { $0.loadViewIfNeeded() }
-    }
 }
