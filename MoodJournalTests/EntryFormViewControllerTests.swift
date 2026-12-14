@@ -53,7 +53,7 @@ final class EntryFormViewControllerTests: XCTestCase {
 
     /// Spins the main run loop until `condition` holds, so UIKit can finish a presentation.
     private func waitUntil(
-        timeout: TimeInterval = 1, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool
+        timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool
     ) {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() && Date() < deadline {

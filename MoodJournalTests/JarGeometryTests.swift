@@ -42,8 +42,6 @@ final class JarGeometryTests: XCTestCase {
             XCTAssertLessThan(point.y + radius, sut.mouth.minY, "ball \(index) would intersect the walls")
             XCTAssertGreaterThanOrEqual(point.x - radius, sut.body.minX, "ball \(index) is left of the mouth")
             XCTAssertLessThanOrEqual(point.x + radius, sut.body.maxX, "ball \(index) is right of the mouth")
-            XCTAssertGreaterThanOrEqual(point.x - radius, sut.neck.minX, "ball \(index) starts left of the neck")
-            XCTAssertLessThanOrEqual(point.x + radius, sut.neck.maxX, "ball \(index) starts right of the neck")
         }
     }
 

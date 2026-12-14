@@ -286,11 +286,11 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         ballPhysics.addLinearVelocity(CGPoint(x: direction * (40 + 40 * strength), y: 0), for: view)
     }
 
-    /// A spawn point shifted sideways by `offset`, kept inside the neck; if the shifted point
+    /// A spawn point shifted sideways by `offset`, kept clear of the walls; if the shifted point
     /// would overlap another ball still above the mouth, the unshifted one is used.
     private func nudged(_ base: CGPoint, for view: MoodBallView, by offset: CGFloat) -> CGPoint {
         let margin = JarGeometry.glassThickness + Self.ballDiameter / 2 + 1
-        let x = min(max(base.x + offset, geometry.neck.minX + margin), geometry.neck.maxX - margin)
+        let x = min(max(base.x + offset, geometry.body.minX + margin), geometry.body.maxX - margin)
         let nudged = CGPoint(x: x, y: base.y)
         let isFree = ballViews.values.allSatisfy { other in
             other === view || hypot(other.center.x - nudged.x, other.center.y - nudged.y) >= Self.ballDiameter
