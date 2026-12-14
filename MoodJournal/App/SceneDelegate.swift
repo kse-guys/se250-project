@@ -60,6 +60,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let history = HistoryViewController(
             viewModel: HistoryViewModel(repository: repository, dayChanges: dayChanges),
+            calendarViewModel: MoodCalendarViewModel(repository: repository, dayChanges: dayChanges),
             makeEntryForm: makeEntryForm
         )
         let settings = SettingsViewController(

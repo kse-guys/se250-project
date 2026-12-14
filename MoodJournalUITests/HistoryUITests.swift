@@ -112,6 +112,38 @@ final class HistoryUITests: MoodJournalUITestCase {
         }
     }
 
+    func testCalendarShowsMoodsByDayAndOpensADaysEntry() throws {
+        let app = launchApp(seed: true)
+        openHistory(app)
+        tapSystemControl({ app.segmentedControls["history.mode"].buttons["Calendar"].tap() },
+                         until: { self.element(app, "history.calendar.title").exists })
+
+        // Demo data always has an entry today, and today is selected.
+        let title = element(app, "history.calendar.title")
+        let currentMonth = title.label
+        let today = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Today, ")).firstMatch
+        waitForExistence(today)
+        XCTAssertTrue((today.value as? String)?.contains("entr") == true, "today shows its mood: \(today.value ?? "")")
+        waitForExistence(firstEntry(app))
+        attachScreenshot(app, "History calendar")
+        try audit(app)
+
+        tap(app, "history.calendar.previous")
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", currentMonth), object: title)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: Self.timeout), .completed, "The month did not change")
+        let loggedDay = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND value CONTAINS %@", "history.calendar.day.", "entr"))
+            .firstMatch
+        waitForExistence(loggedDay)
+        loggedDay.tap()
+
+        let entry = firstEntry(app)
+        waitForExistence(entry)
+        entry.tap()
+        waitForExistence(element(app, "form.save"))
+    }
+
     // MARK: - Helpers
 
     /// Seeded demo data, no weather, plus `arguments`.

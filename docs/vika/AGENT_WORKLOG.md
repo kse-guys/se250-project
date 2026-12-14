@@ -38,3 +38,17 @@
 **Not changed.** Moving the snapshot diff (`entriesByID`, `weekTitles`) into the view model: it is about table rows, not screen state, and `HistoryViewControllerTests.testEditedEntryIsUpdatedInPlace` covers it. #14 stays ✅ in this PR, as the work distribution's own rule asks ("add the PR link in the same PR").
 
 **Verification.** History unit tests 32/32 (18 view model, 14 controller). History UI tests 6/6, and the two flaky ones passed three runs in a row. Checked on the simulator: the menu keeps its checkmarks open, two tags narrow the list, Clear Filters resets search and tags.
+
+## 2026-12-14 — Stretch: mood calendar in History
+
+**Vika's direction.** Build the optional mood calendar in History.
+
+**Implementation.** [ADR 003](adr/003_mood_calendar.md).
+- [`MoodCalendar`](../../MoodJournal/ViewModels/History/MoodCalendar.swift): a pure function that builds a month (blank days before the 1st, each day's average mood and entry count, today, future days, the month summary).
+- [`MoodCalendarViewModel`](../../MoodJournal/ViewModels/History/MoodCalendarViewModel.swift): month navigation (not past the current month), day selection (not in the future), today selected by default, read error, refresh on edits and day changes.
+- [`MoodCalendarView`](../../MoodJournal/Views/History/MoodCalendarView.swift) and [`MoodCalendarViewController`](../../MoodJournal/Views/History/MoodCalendarViewController.swift): the month grid with mood balls, the selected day's entries below it (the list's `HistoryEntryCell`), tap to edit.
+- `HistoryViewController`: a "List | Calendar" segmented control in the navigation bar; the calendar is a child controller, and search and the tag filter are hidden in calendar mode. `SceneDelegate` passes the calendar view model.
+
+**Verification.** On iPhone 17 (iOS 26.5): the full unit target **408 tests, 0 failures** (12 new in `MoodCalendarTests`, 4 new in `HistoryViewControllerTests`); History UI tests 7/7 with the new calendar test, which passed every run. The memory-rules script passed. Checked by hand with demo data: the current month with today selected, the previous month, picking a day, the disabled "Next month" and future days.
+
+**Found on the way.** The accessibility audit reported "Text clipped" (without naming an element) when the weekday names were allowed to shrink in their narrow columns. They now wrap instead of shrinking, and the audit passes. In one of two full runs of the History UI tests the older tag-filter test failed once; it passed three runs in a row on its own, and the calendar does not touch list mode.

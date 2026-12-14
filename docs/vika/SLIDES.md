@@ -12,6 +12,7 @@ Draft for the final presentation (2–3 slides). Numbers are from the local run 
 - Every entry, grouped by calendar week (the first weekday follows the user's region), newest first.
 - Search across notes, moods and tags; tag filter menu; swipe to delete; tap to edit in the same form as Log.
 - Empty, "no matching entries", loading and read-error states.
+- Stretch: a **mood calendar** ("List | Calendar"). Each day shows its average mood ball; tap a day to see and edit its entries. Second screenshot: the calendar for the current month.
 - Reuses Olesia's `MoodBallView`, mood colours and entry form; reads Alla's `MoodRepository`.
 
 ```
