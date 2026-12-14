@@ -15,6 +15,12 @@ struct JarGeometry: Equatable {
     static let bottomInset: CGFloat = 2
     /// The collision segments run this far inside the drawn outline.
     static let glassThickness: CGFloat = 1.5
+    /// The jar's top is drawn in the headroom, as in the presentation's jar: a lid, a short neck and
+    /// rounded shoulders that widen to the body. It is drawing only; balls spawn inside the neck and
+    /// collide with the body's walls, so the jar's capacity does not change.
+    static let neckRatio: CGFloat = 0.72
+    static let lidThickness: CGFloat = 20
+    static let neckLength: CGFloat = 6
 
     /// The glass: rounded bottom corners, open top.
     let body: CGRect
@@ -22,6 +28,10 @@ struct JarGeometry: Equatable {
     let mouth: CGRect
     /// The bottom corner radius actually used (smaller for a tiny jar).
     let cornerRadius: CGFloat
+    /// The short neck between the lid and the shoulders, above `body`. New balls start inside its width.
+    let neck: CGRect
+    /// The lid on top of the neck, overhanging it on both sides.
+    let lid: CGRect
 
     init(bounds: CGRect) {
         let width = min(Self.maxWidth, bounds.width * Self.widthRatio)
@@ -29,6 +39,11 @@ struct JarGeometry: Equatable {
         body = CGRect(x: bounds.midX - width / 2, y: bounds.minY + Self.headroom, width: width, height: height)
         mouth = CGRect(x: body.minX, y: body.minY, width: body.width, height: min(Self.lidHeight, height))
         cornerRadius = max(0, min(Self.cornerRadius, width / 2, height / 2))
+        let neckWidth = width * Self.neckRatio
+        let shoulderHeight = Self.headroom - Self.lidThickness - Self.neckLength - 2
+        neck = CGRect(x: body.midX - neckWidth / 2, y: body.minY - shoulderHeight - Self.neckLength,
+                      width: neckWidth, height: Self.neckLength)
+        lid = CGRect(x: neck.minX - 10, y: neck.minY - Self.lidThickness, width: neckWidth + 20, height: Self.lidThickness)
     }
 
     /// Line segments the balls collide with: the left wall, two chords for each rounded bottom
@@ -61,12 +76,12 @@ struct JarGeometry: Equatable {
         ]
     }
 
-    /// Where a dropped ball starts: above the mouth, never touching a wall. Consecutive indexes use
+    /// Where a dropped ball starts: above the mouth, inside the neck's width, never touching a wall. Consecutive indexes use
     /// different lanes (centre first) and then stack upwards, so balls added together don't overlap.
     func spawnPoint(index: Int, ballDiameter: CGFloat) -> CGPoint {
         let radius = ballDiameter / 2
         let pitch = ballDiameter + 2
-        let usable = max(0, body.width - ballDiameter - 4)
+        let usable = max(0, neck.width - ballDiameter - 4)
         let laneCount = max(1, Int(usable / pitch) + 1)
         let lanes = Self.centreOutLanes(count: laneCount)
         let lane = lanes[index % laneCount]

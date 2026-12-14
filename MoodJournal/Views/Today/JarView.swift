@@ -206,34 +206,43 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
     }
 
     private func updatePaths() {
-        let body = geometry.body
-        let radius = geometry.cornerRadius
-        glassLayer.path = UIBezierPath(
-            roundedRect: body,
-            byRoundingCorners: [.bottomLeft, .bottomRight],
-            cornerRadii: CGSize(width: radius, height: radius)
-        ).cgPath
-
-        let outline = UIBezierPath()
-        outline.move(to: CGPoint(x: body.minX, y: body.minY))
-        outline.addLine(to: CGPoint(x: body.minX, y: body.maxY - radius))
-        outline.addArc(withCenter: CGPoint(x: body.minX + radius, y: body.maxY - radius), radius: radius,
-                       startAngle: .pi, endAngle: .pi / 2, clockwise: false)
-        outline.addLine(to: CGPoint(x: body.maxX - radius, y: body.maxY))
-        outline.addArc(withCenter: CGPoint(x: body.maxX - radius, y: body.maxY - radius), radius: radius,
-                       startAngle: .pi / 2, endAngle: 0, clockwise: false)
-        outline.addLine(to: CGPoint(x: body.maxX, y: body.minY))
+        let outline = jarOutline()
         outlineLayer.path = outline.cgPath
+        // The same open outline, filled, is the glass: filling closes it across the neck.
+        glassLayer.path = outline.cgPath
 
-        rimLayer.path = UIBezierPath(roundedRect: geometry.mouth.insetBy(dx: -8, dy: -2), cornerRadius: 10).cgPath
+        // The lid sits on the neck; new balls appear from under it.
+        rimLayer.path = UIBezierPath(roundedRect: geometry.lid, cornerRadius: 9).cgPath
 
-        // A tall shine stripe down the left of the glass, clear of the rim and the rounded floor.
-        let shineTop = geometry.mouth.maxY + body.height * 0.12
+        // A tall shine stripe down the left of the glass, clear of the shoulder and the floor.
+        let body = geometry.body
+        let shineTop = body.minY + body.height * 0.12
         let shineHeight = max(0, body.height * 0.4)
         shineLayer.path = UIBezierPath(
             roundedRect: CGRect(x: body.minX + 14, y: shineTop, width: 9, height: shineHeight),
             cornerRadius: 4.5
         ).cgPath
+    }
+
+    /// The glass, open at the top: down the neck, out along a rounded shoulder, down the side,
+    /// round the bottom corners and back up the other side.
+    private func jarOutline() -> UIBezierPath {
+        let body = geometry.body, neck = geometry.neck, radius = geometry.cornerRadius
+        let shoulderY = body.minY
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: neck.minX, y: neck.minY))
+        path.addLine(to: CGPoint(x: neck.minX, y: neck.maxY))
+        path.addQuadCurve(to: CGPoint(x: body.minX, y: shoulderY), controlPoint: CGPoint(x: body.minX, y: neck.maxY))
+        path.addLine(to: CGPoint(x: body.minX, y: body.maxY - radius))
+        path.addArc(withCenter: CGPoint(x: body.minX + radius, y: body.maxY - radius), radius: radius,
+                    startAngle: .pi, endAngle: .pi / 2, clockwise: false)
+        path.addLine(to: CGPoint(x: body.maxX - radius, y: body.maxY))
+        path.addArc(withCenter: CGPoint(x: body.maxX - radius, y: body.maxY - radius), radius: radius,
+                    startAngle: .pi / 2, endAngle: 0, clockwise: false)
+        path.addLine(to: CGPoint(x: body.maxX, y: shoulderY))
+        path.addQuadCurve(to: CGPoint(x: neck.maxX, y: neck.maxY), controlPoint: CGPoint(x: body.maxX, y: neck.maxY))
+        path.addLine(to: CGPoint(x: neck.maxX, y: neck.minY))
+        return path
     }
 
     // MARK: - Balls
@@ -277,11 +286,11 @@ final class JarView: UIView, MoodContainerView, UIDynamicAnimatorDelegate {
         ballPhysics.addLinearVelocity(CGPoint(x: direction * (40 + 40 * strength), y: 0), for: view)
     }
 
-    /// A spawn point shifted sideways by `offset`, kept clear of the walls; if the shifted point
+    /// A spawn point shifted sideways by `offset`, kept inside the neck; if the shifted point
     /// would overlap another ball still above the mouth, the unshifted one is used.
     private func nudged(_ base: CGPoint, for view: MoodBallView, by offset: CGFloat) -> CGPoint {
         let margin = JarGeometry.glassThickness + Self.ballDiameter / 2 + 1
-        let x = min(max(base.x + offset, geometry.body.minX + margin), geometry.body.maxX - margin)
+        let x = min(max(base.x + offset, geometry.neck.minX + margin), geometry.neck.maxX - margin)
         let nudged = CGPoint(x: x, y: base.y)
         let isFree = ballViews.values.allSatisfy { other in
             other === view || hypot(other.center.x - nudged.x, other.center.y - nudged.y) >= Self.ballDiameter
