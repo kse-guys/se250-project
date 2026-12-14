@@ -12,14 +12,14 @@ I will keep the existing UIKit + Combine architecture. The data flows from the s
 
 ### 1. Calculate mood insights · #16
 
-- [ ] Implement `InsightsCalculator` alongside the Insights view model. Pass entries, a reference date and a calendar into the calculation. Return the two averages, daily chart values, tag results and current streak.
-- [ ] Group entries by local calendar day. Include today and the preceding 6 or 29 days. Average the moods within each day, then average the days that contain entries. Keep missing chart days as gaps. [Team decision on dates and averages](../koalla05/adr/005_model_and_project_setup.md)
-- [ ] Cover the rules in `InsightsCalculatorTests` with fixed dates. Proposed defaults for details left open in the roadmap: rank tags by mean mood per tagged entry over the last 30 days, show tied tags in stable order, and keep yesterday’s streak active until today ends. Count consecutive days across the full journal, including streaks longer than 30 days.
+- [x] Implement `InsightsCalculator` alongside the Insights view model. Pass entries, a reference date and a calendar into the calculation. Return the two averages, daily chart values, tag results and current streak.
+- [x] Group entries by local calendar day. Include today and the preceding 6 or 29 days. Average the moods within each day, then average the days that contain entries. Keep missing chart days as gaps. [Team decision on dates and averages](../koalla05/adr/005_model_and_project_setup.md)
+- [x] Cover the rules in `InsightsCalculatorTests` with fixed dates. Rank tags by mean mood per tagged entry over the last 30 days, return ties in `MoodTag.allCases` order, and keep yesterday’s streak active until today ends. Count consecutive days across the full journal, including streaks longer than 30 days.
 
 **Acceptance criteria**
 
 - Yesterday's moods of 1 and 5 and today's mood of 5 give a 7-day average of **4.0**. An empty period has no average. A date six calendar days ago counts in the week, a date seven days ago counts only in the month, and a date thirty days ago counts in neither period.
-- With entries yesterday and the day before, the proposed streak is 2. Adding two entries today changes it to 3. A missed day breaks the sequence. Test a window spanning a daylight-saving change with an explicit calendar time zone.
+- With entries yesterday and the day before, the streak is 2. Adding two entries today changes it to 3. A missed day breaks the sequence. Test a window spanning a daylight-saving change with an explicit calendar time zone.
 - An entry with two tags contributes to both. An untagged entry still contributes to daily mood. Cover no tags and equal scores, including the case where all represented tags tie.
 
 ### 2. Deliver the Insights tab · #16
