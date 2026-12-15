@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Memory rules
+        run: scripts/check-memory-rules.sh
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
+
+      - name: Pick an iPhone simulator
+        run: |
+          xcrun simctl list runtimes
+          pick() {
+            xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in data if "iOS" in k), reverse=True)
+          for runtime in ios:
+              phones = [d for d in data[runtime] if d["name"].startswith("iPhone")]
+              preferred = [d for d in phones if d["name"] == "iPhone 17"] or phones
+              if preferred:
+                  print(preferred[0]["udid"]); break
+          '
+          }
+          UDID=$(pick)
+          if [ -z "$UDID" ]; then
+            echo "No iPhone simulator available; downloading the iOS platform"
+            sudo xcodebuild -downloadPlatform iOS
+            UDID=$(pick)
+          fi
+          if [ -z "$UDID" ]; then
+            RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS"]; print(r[-1]["identifier"] if r else "")')
+            test -n "$RUNTIME"
+            UDID=$(xcrun simctl create "CI iPhone" "iPhone 17" "$RUNTIME")
+          fi
+          echo "Using simulator $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Run unit and UI tests with coverage
+        run: |
+          xcodebuild \
+            -project MoodJournal.xcodeproj \
+            -scheme MoodJournal \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
+            -enableCodeCoverage YES \
+            -parallel-testing-enabled NO \
+            test
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: ${{ runner.temp }}/TestResults.xcresult
+
+      - name: Coverage report
+        if: always()
+        run: |
+          xcrun xccov view --report --only-targets "$RUNNER_TEMP/TestResults.xcresult" | tee coverage.txt
+          echo '### Code coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
