@@ -203,6 +203,7 @@ final class MoodWeatherViewController: UIViewController {
         cardTitle.text = "Mood by temperature"
         cardTitle.font = .preferredFont(forTextStyle: .headline)
         cardTitle.adjustsFontForContentSizeCategory = true
+        cardTitle.numberOfLines = 0
         cardTitle.accessibilityTraits = .header
         chartView.accessibilityIdentifier = "moodWeather.chart"
 

@@ -8,9 +8,11 @@ final class MoodWeatherUITests: MoodJournalUITestCase {
         let card = element(app, "insights.moodWeather")
         waitForExistence(card)
         card.tap()
-        // Demo data has no weather, so the screen shows its empty state; the back button proves the push.
+        // Demo data has weather on every entry (#6), so the screen shows its pages and the chart.
         waitForExistence(app.navigationBars.buttons["Insights"])
-        waitForExistence(element(app, "moodWeather.empty"))
+        waitForExistence(element(app, "moodWeather.selector.clear"))
+        waitForExistence(element(app, "moodWeather.chart"))
+        XCTAssertFalse(element(app, "moodWeather.empty").exists)
     }
 
     func testEmptyStateAfterReset() {

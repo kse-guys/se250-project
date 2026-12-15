@@ -65,7 +65,9 @@ nonisolated enum DemoDataSeeder {
         "Quiet day at home"
     ]
 
-    private static func randomTags(isWeekend: Bool, using generator: inout SeededGenerator) -> Set<MoodTag> {
+    /// The seeder's tag pattern: work and study on weekdays, sport and friends at weekends.
+    /// Internal so `PresentationDemoData` gives today's entries the same kind of tags.
+    static func randomTags(isWeekend: Bool, using generator: inout SeededGenerator) -> Set<MoodTag> {
         var tags: Set<MoodTag> = []
         let pool: [MoodTag] = isWeekend ? [.sleep, .sport, .friends, .friends] : [.work, .work, .study, .sleep, .sport]
         for _ in 0..<Int.random(in: 1...2, using: &generator) {
